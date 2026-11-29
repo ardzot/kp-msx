@@ -68,14 +68,18 @@ def unregistered_menu():
 
 
 def registered_menu(categories: 'List[Category]'):
-    menu = [category.to_msx() for category in categories or [] if not category.blacklisted]
+    # tvOS-style landing: "Продолжить просмотр" (История) first, focused on open
+    cats = [category for category in categories or [] if not category.blacklisted]
+    history = [category for category in cats if category.id == 'history']
+    ordered = history + [category for category in cats if category.id != 'history']
+    menu = [category.to_msx() for category in ordered]
     if len(menu) == 0:
         menu = [sad_screen()]
     entry = {
         "reuse": False,
         "cache": False,
         "restore": False,
-        "refocus": 1,
+        "refocus": 0,
         "headline": "kino.watch",
         "options": settings_screen(),
         "menu": menu,
@@ -219,7 +223,7 @@ def content(entries, category, page, extra=None, decompress=None, device_setting
         "type": "list",
         "template": {
             "type": "separate",
-            "layout": "0,0,2,4",
+            "layout": "0,0,2,3",
             "color": "msx-glass",
             "title": "Title"
         },

@@ -37,6 +37,8 @@ class Content:
             self.bookmarks = [Folder(i).id for i in self.bookmarks]
 
         self.watched = data.get('watched') == 1
+        self.time = data.get('time')
+        self.duration = data.get('duration')
 
         self.videos = None
 
@@ -55,27 +57,41 @@ class Content:
     def update_bookmarks(self, folders):
         self.bookmarks = [i.id for i in folders]
 
+    def progress(self):
+        try:
+            if self.time and self.duration and 0 < self.time < self.duration:
+                return round(min(self.time / self.duration, 0.99), 2)
+        except Exception:
+            pass
+        return None
+
     def to_msx(self, device_settings: 'DeviceSettings' = None):
         entry = {
             'title': self.title,
             'image': self.poster.get(device_settings=device_settings),
-            #"action": msx.format_action('/msx/content', params={'content_id': self.id}, module='panel')
+            'truncation': 'title|titleFooter',
             "action": msx.format_action('/msx/content', params={'content_id': self.id}, module='content')
         }
         if self.media is not None and self.media.season > 0:
             entry['titleFooter'] = self.media.to_subtitle()
         else:
-            entry['titleFooter'] = ''
-            if self.rating:
-                entry['titleFooter'] += f' {{ico:stars}} {self.rating}'
+            footer = ''
             if self.year:
-                entry['titleFooter'] += f' {{ico:calendar-month}} {self.year}'
+                footer = str(self.year)
             if self.new_episodes is not None:
-                entry['titleFooter'] += f' {{ico:new-releases}} {self.new_episodes}'
-            if self.is_4k:
-                entry['titleFooter'] += f' {{ico:4k}}'
-
-            entry['titleFooter'] = entry['titleFooter'].strip()
+                footer += (' · ' if footer else '') + f'+{self.new_episodes} эп.'
+            entry['titleFooter'] = footer
+        # tvOS-style accents: each element says exactly one thing
+        if self.rating:
+            entry['stamp'] = f'{{ico:stars}} {self.rating}'
+            entry['stampColor'] = 'msx-glass'
+        if self.is_4k:
+            entry['tag'] = '4K'
+            entry['tagColor'] = 'msx-glass'
+        p = self.progress()
+        if p is not None:
+            entry['progress'] = p
+            entry['progressColor'] = 'msx-blue'
         return entry
 
     def msx_action(self, device_settings: 'DeviceSettings' = None):

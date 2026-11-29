@@ -19,3 +19,5 @@ QUALITY_MAX_ID = int(os.environ.get('QUALITY_MAX_ID') or 3)
 PROTOCOL = os.environ.get('PROTOCOL') or 'hls4'
 TIZEN = os.environ.get('TIZEN') == 'yes'
 TIMEOUT = int(os.environ.get('TIMEOUT', 5))
+# Preferred default audio track name in kino HLS manifests (hls.js player).
+AUDIO_TRACK = os.environ.get('AUDIO_TRACK') or 'rus'

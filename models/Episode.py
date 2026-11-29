@@ -18,6 +18,16 @@ class Episode(Playable):
         self.title = data.get('title')
 
         self.watched = data.get('watched') == 1
+        self.time = data.get('time')
+        self.duration = data.get('duration')
+
+    def progress(self):
+        try:
+            if self.time and self.duration and 0 < self.time < self.duration:
+                return round(min(self.time / self.duration, 0.99), 2)
+        except Exception:
+            pass
+        return None
 
     def menu_title(self):
         result = f'{self.n}. {self.title}'

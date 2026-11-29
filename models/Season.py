@@ -24,6 +24,10 @@ class Season:
                 'focus': not episode.watched,
                 'properties': episode.msx_properties(device_settings=device_settings),
             }
+            p = episode.progress()
+            if p is not None:
+                entry['progress'] = p
+                entry['progressColor'] = 'msx-blue'
             items.append(entry)
         return items
 

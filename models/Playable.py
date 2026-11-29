@@ -46,6 +46,9 @@ class Playable:
 
         props.update(msx.DEFAULT_PLAY_BUTTON_PROPS)
 
+        if device_settings is None or not device_settings.alternative_player:
+            props['hlsjs:audiotrack'] = config.AUDIO_TRACK
+
         if device_settings is not None and device_settings.alternative_player:
             for track in self.subtitles:
                 props.update({f'html5x:subtitle:{track.lang}:{track.lang.upper()}': track.url})
