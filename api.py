@@ -46,6 +46,14 @@ def extract_real_ip(request):
     return real_ip
 
 
+def safe_int(value, default=1):
+    """MSX may deliver literal {PAGE} on first content load - never crash on it."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 @app.middleware('http')
 async def auth(request: Request, call_next):
     if request.method == 'OPTIONS':
@@ -285,7 +293,7 @@ async def check_registration(request: Request):
 
 @app.get(ENDPOINT + '/category')
 async def category(request: Request):
-    page = int(request.query_params.get('page'))
+    page = safe_int(request.query_params.get('page'))
     cat = request.query_params.get('category')
     extra = request.query_params.get('extra')
     genre = request.query_params.get('genre')
@@ -328,7 +336,7 @@ async def tv(request: Request):
 
 @app.get(ENDPOINT + '/folder')
 async def folder(request: Request):
-    page = int(request.query_params.get('page'))
+    page = safe_int(request.query_params.get('page'))
     f = request.query_params.get('folder')
     result = await request.state.device.kp.get_bookmark_folder(f, page=page)
     result = msx.content(result, "folder", page, extra="wtf", device_settings=request.state.device.settings)
@@ -383,7 +391,7 @@ async def seasons(request: Request):
 async def episodes(request: Request):
     result = await request.state.device.kp.get_single_content(request.query_params.get('content_id'))
     return result.to_episodes_msx_panel(
-        int(request.query_params.get('season')),
+        int(safe_int(request.query_params.get('season'))),
         device_settings=request.state.device.settings
     )
 
@@ -436,7 +444,7 @@ async def search(request: Request):
 
 @app.get(ENDPOINT + '/search/content')
 async def search_content(request: Request):
-    page = int(request.query_params.get('page'))
+    page = safe_int(request.query_params.get('page'))
     result = await request.state.device.kp.search(request.query_params.get('q'), page=page, field=request.query_params.get('field'))
     result = msx.content(result, "search", page, extra=False, device_settings=request.state.device.settings)
     return result
@@ -444,7 +452,7 @@ async def search_content(request: Request):
 
 @app.get(ENDPOINT + '/history')
 async def history(request: Request):
-    page = int(request.query_params.get('page'))
+    page = safe_int(request.query_params.get('page'))
     result = await request.state.device.kp.get_history(page=page)
     result = msx.content(result, "history", page, extra="wtf", device_settings=request.state.device.settings)
     return result
@@ -475,7 +483,7 @@ async def watching(request: Request):
 
 @app.get(ENDPOINT + '/collections')
 async def collections(request: Request):
-    page = int(request.query_params.get('page'))
+    page = safe_int(request.query_params.get('page'))
     sort = request.query_params.get('sort')
     result = await request.state.device.kp.get_collections(page=page, sort=sort)
     result = msx.collections(result, page=page, sort=sort, device_settings=request.state.device.settings)
@@ -567,7 +575,7 @@ async def toggle_watched_route(request: Request):
 @app.post(ENDPOINT + '/toggle_bookmark')
 async def toggle_bookmark(request: Request):
     content_id = request.query_params.get('content_id')
-    folder_id = int(request.query_params.get('folder_id'))
+    folder_id = safe_int(request.query_params.get('folder_id'), 1)
     await request.state.device.kp.toggle_bookmark(content_id, folder_id)
     result = await request.state.device.kp.get_single_content(content_id)
 
