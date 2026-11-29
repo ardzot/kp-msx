@@ -16,6 +16,10 @@ def get_device_by_login_code(login_code):
     return devices.find_one({'settings.login_code': login_code})
 
 
+def get_registered_devices():
+    return list(devices.find({'token': {'$ne': None}}))
+
+
 def create_device(entry):
     return devices.insert_one(entry)
 

@@ -40,6 +40,16 @@ def get_device_by_login_code(login_code):
     return to_device_dict(cursor.fetchone())
 
 
+def get_registered_devices():
+    cursor = connection.execute(
+        '''
+        SELECT id, code, refresh, token, settings, user_agent
+        FROM devices
+        WHERE token IS NOT NULL
+        ''')
+    return [to_device_dict(r) for r in cursor.fetchall()]
+
+
 def create_device(entry):
     settings = entry.get('settings')
     settingsJson = None if settings is None else json.dumps(settings)

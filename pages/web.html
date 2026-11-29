@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>kino.watch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js"></script>
+<style>
+    * { box-sizing: border-box; }
+    body { background: #0d0d0f; color: #eee; font-family: -apple-system, system-ui, Roboto, sans-serif; margin: 0; }
+    a { color: #7ab7ff; text-decoration: none; }
+    h1 { font-size: 24px; margin: 0; }
+    .topbar { display: flex; align-items: center; gap: 14px; padding: 14px 22px; position: sticky; top: 0; background: rgba(13,13,15,.92); z-index: 5; }
+    .topbar .logo { font-weight: 800; letter-spacing: .5px; color: #4c8bf5; font-size: 20px; }
+    .topbar button { background: #1b1b1f; color: #eee; border: 1px solid #2a2a30; border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+    .topbar button:hover { background: #232329; }
+    .shelf { margin: 6px 0 26px; }
+    .shelf h2 { font-size: 17px; color: #ddd; margin: 10px 22px 8px; }
+    .row { display: flex; gap: 14px; overflow-x: auto; padding: 4px 22px 10px; scroll-snap-type: x proximity; }
+    .row::-webkit-scrollbar { height: 8px; }
+    .row::-webkit-scrollbar-thumb { background: #2a2a30; border-radius: 4px; }
+    .tile { flex: 0 0 158px; scroll-snap-align: start; cursor: pointer; border: 0; background: transparent; color: #eee; padding: 0; text-align: left; font: inherit; }
+    .tile .imgwrap { position: relative; width: 158px; height: 237px; border-radius: 10px; overflow: hidden; background: #1b1b1f; }
+    .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tile .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: #4c8bf5; width: 0; }
+    .tile .tag4k { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.65); color: #ffd75e; font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 4px; }
+    .tile .rate { position: absolute; bottom: 6px; right: 6px; background: rgba(0,0,0,.65); padding: 2px 5px; border-radius: 4px; font-size: 11px; }
+    .tile .t { font-size: 13px; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .f { font-size: 11px; color: #9aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile:focus .imgwrap, .tile:hover .imgwrap { outline: 3px solid #4c8bf5; outline-offset: 1px; }
+    /* item view */
+    .item { display: flex; gap: 26px; padding: 26px; flex-wrap: wrap; }
+    .item .poster { width: 230px; border-radius: 12px; }
+    .item .body { flex: 1 1 380px; max-width: 760px; }
+    .item h1 { font-size: 26px; }
+    .item .meta { color: #9aa; font-size: 13px; margin: 6px 0 14px; }
+    .item .plot { font-size: 14px; color: #ccc; margin-bottom: 18px; }
+    .bigbtn { background: #4c8bf5; color: #fff; border: 0; padding: 12px 26px; border-radius: 10px; font-size: 16px; cursor: pointer; margin-right: 10px; }
+    .seasons { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    .seasons button { background: #1b1b1f; color: #eee; border: 1px solid #2a2a30; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+    .seasons button.active { background: #4c8bf5; border-color: #4c8bf5; }
+    .ep { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; background: #16161a; margin-bottom: 8px; cursor: pointer; border: 1px solid #232329; }
+    .ep:hover { background: #1d1d22; }
+    .ep .n { color: #9aa; min-width: 34px; }
+    .ep .done { color: #5f5; font-size: 12px; }
+    /* player */
+    #player { position: fixed; inset: 0; background: #000; z-index: 50; display: none; }
+    #player video { width: 100%; height: 100%; }
+    #pbar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: 14px 20px; background: linear-gradient(rgba(0,0,0,.75), transparent); z-index: 51; }
+    #pbar button, #pbar select { background: rgba(20,20,24,.8); color: #eee; border: 1px solid #333; border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+    #ptitle { font-size: 15px; color: #ddd; }
+    /* bind screen */
+    #bind { max-width: 560px; margin: 12vh auto; text-align: center; }
+    #bind .code { font-size: 54px; font-weight: 800; letter-spacing: 6px; color: #4c8bf5; margin: 18px 0; }
+    #bind p { color: #9aa; font-size: 14px; }
+    .loading { color: #667; padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">Загрузка…</div></div>
+<div id="player">
+    <div id="pbar">
+        <button onclick="closePlayer()">← Назад</button>
+        <span id="ptitle"></span>
+        <select id="audiotracks" style="margin-left:auto"></select>
+    </div>
+    <video id="video" controls autoplay></video>
+</div>
+
+<script>
+let WID = localStorage.getItem('kp_web_id') || '';
+let HLS = null;
+
+async function api(path, params = {}) {
+    const q = new URLSearchParams({ id: WID, ...params });
+    const r = await fetch(path + '?' + q.toString());
+    return r.json();
+}
+
+async function boot() {
+    if (!WID) {
+        const s = await fetch('/web/api/state').then(r => r.json());
+        WID = s.id;
+        localStorage.setItem('kp_web_id', WID);
+    }
+    const s = await api('/web/api/state');
+    if (!s.bound) return renderBind(s.login_code);
+    renderHome();
+}
+
+function renderBind(code) {
+    document.getElementById('app').innerHTML = `
+        <div id="bind">
+            <h1>Привяжи устройство</h1>
+            <div class="code">${code}</div>
+            <p>Открой <b>kino.abra.com.ru/login.html</b> на телефоне или компьютере,<br>
+            и введи этот код — телевизор подключится сам.</p>
+            <p style="opacity:.6">Жду привязки…</p>
+        </div>`;
+    const t = setInterval(async () => {
+        const s = await api('/web/api/state');
+        if (s.bound) { clearInterval(t); renderHome(); }
+    }, 4000);
+}
+
+function tile(t) {
+    return `<button class="tile" onclick="openItem(${t.id})">
+        <div class="imgwrap">
+            <img src="${t.poster || ''}" loading="lazy" alt="">
+            ${t.is4k ? '<span class="tag4k">4K</span>' : ''}
+            ${t.rating ? `<span class="rate">★ ${t.rating}</span>` : ''}
+            ${t.progress ? `<div class="bar" style="width:${Math.round(t.progress * 100)}%"></div>` : ''}
+        </div>
+        <div class="t">${t.title}</div>
+        <div class="f">${t.footer || ''}</div>
+    </button>`;
+}
+
+async function renderHome() {
+    document.getElementById('app').innerHTML = '<div class="loading">Загрузка…</div>';
+    const data = await api('/web/api/home');
+    if (!data.bound) return renderBind(data.login_code);
+    document.getElementById('app').innerHTML = `
+        <div class="topbar"><span class="logo">kino.watch</span><h1>Главная</h1></div>
+        ${data.shelves.map(sh => `
+            <div class="shelf"><h2>${sh.title}</h2>
+            <div class="row">${sh.items.map(tile).join('')}</div></div>`).join('')}`;
+}
+
+async function openItem(cid) {
+    const it = await api('/web/api/item', { cid });
+    if (!it || it.error) return alert(it && it.error || 'Не найдено');
+    window.scrollTo(0, 0);
+    let seasonsHtml = '';
+    if (it.seasons) {
+        seasonsHtml = `<div class="seasons">${it.seasons.map((s, i) =>
+            `<button data-s="${i}" onclick="showSeason(${it.id}, ${i})">Сезон ${s.n}</button>`).join('')}</div>
+            <div id="eps"></div>`;
+    }
+    let watchHtml = '';
+    if (it.videos && it.videos.length === 1) {
+        watchHtml = `<button class="bigbtn" onclick="play(${it.id})">▶ Смотреть</button>`;
+    } else if (it.videos) {
+        watchHtml = it.videos.map(v => `<button class="bigbtn" onclick="play(${it.id}, null, null, ${v.index})">${v.title}</button>`).join(' ');
+    }
+    document.getElementById('app').innerHTML = `
+        <div class="topbar"><button onclick="renderHome()">←</button><span class="logo">kino.watch</span></div>
+        <div class="item">
+            <img class="poster" src="${it.poster || ''}">
+            <div class="body">
+                <h1>${it.title}</h1>
+                <div class="meta">${[it.year, it.rating ? '★ ' + it.rating : '', it.is4k ? '4K' : ''].filter(Boolean).join(' · ')}</div>
+                <div class="plot">${it.plot || ''}</div>
+                ${watchHtml}${seasonsHtml}
+            </div>
+        </div>`;
+    if (it.seasons && it.seasons.length) showSeason(it.id, 0);
+}
+
+let CURRENT = null;
+function showSeason(cid, idx) {
+    api('/web/api/item', { cid }).then(it => {
+        document.querySelectorAll('.seasons button').forEach(b => b.classList.toggle('active', +b.dataset.s === idx));
+        const s = it.seasons[idx];
+        CURRENT = { cid, season: s.n };
+        document.getElementById('eps').innerHTML = s.episodes.map(e =>
+            `<div class="ep" onclick="play(${cid}, ${s.n}, ${e.n})">
+                <span class="n">${e.n}</span><span>${e.title}</span>
+                ${e.watched ? '<span class="done" style="margin-left:auto">✓ просмотрено</span>' : ''}
+            </div>`).join('');
+    });
+}
+
+function play(cid, season = null, ep = null, video = 0) {
+    api('/web/api/stream', { cid, season, ep, video }).then(r => {
+        if (!r.url) return alert(r.error || 'Нет видео');
+        const v = document.getElementById('video');
+        document.getElementById('ptitle').textContent = r.title + (r.quality ? ' · ' + r.quality : '');
+        document.getElementById('player').style.display = 'block';
+        if (HLS) { HLS.destroy(); HLS = null; }
+        const sel = document.getElementById('audiotracks');
+        sel.innerHTML = '';
+        if (Hls.isSupported()) {
+            HLS = new Hls({
+                enableWorker: true, capLevelToPlayerSize: true, startFragPrefetch: true,
+                maxBufferLength: 24, maxMaxBufferLength: 120, maxBufferSize: 30 * 1000 * 1000,
+                backBufferLength: 30, abrEwmaDefaultEstimate: 1000000,
+                fragLoadingMaxRetry: 6, manifestLoadingMaxRetry: 3
+            });
+            HLS.loadSource(r.url);
+            HLS.attachMedia(v);
+            HLS.on(Hls.Events.MANIFEST_LOADED, () => {
+                const tracks = HLS.audioTracks;
+                if (tracks && tracks.length > 1) {
+                    sel.innerHTML = tracks.map((t, i) => `<option value="${i}">${t.name || 'Дорожка ' + (i + 1)}</option>`).join('');
+                    sel.style.display = 'inline-block';
+                    sel.onchange = () => { HLS.audioTrack = +sel.value; };
+                } else {
+                    sel.style.display = 'none';
+                }
+            });
+        } else {
+            v.src = r.url;
+        }
+        v.play().catch(() => {});
+    });
+}
+
+function closePlayer() {
+    const v = document.getElementById('video');
+    v.pause(); v.removeAttribute('src'); v.load();
+    if (HLS) { HLS.destroy(); HLS = null; }
+    document.getElementById('player').style.display = 'none';
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('player').style.display === 'block') closePlayer();
+});
+
+boot();
+</script>
+</body>
+</html>

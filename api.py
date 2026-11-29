@@ -1,4 +1,5 @@
 import asyncio
+import secrets
 import traceback
 
 import uvicorn
@@ -497,6 +498,135 @@ async def web_auth(request: Request):
     device = Device(entry)
     device.update_tokens(token, refresh or None)
     return HTMLResponse('<meta charset="utf-8"><h2>Готово! Устройство привязано.</h2><p>Вернись к телевизору — он сам подхватит вход.</p>')
+
+
+# Web client (TV browser)
+
+def _web_device(request):
+    wid = (request.query_params.get('id') or '').strip()
+    ua = request.headers.get('user-agent')
+    if wid:
+        entry = db.get_device_by_id(wid)
+        if entry is not None:
+            d = Device(entry)
+            if d.user_agent is None and ua:
+                d.update_user_agent(ua)
+            return d
+    new_id = 'web-' + secrets.token_hex(8)
+    Device.create(new_id)
+    d = Device.by_id(new_id)
+    if ua:
+        d.update_user_agent(ua)
+    return d
+
+
+def _web_bound_or_code(device):
+    if device.registered():
+        return {'bound': True}
+    regs = [e for e in db.get_registered_devices() if e['id'] != device.id]
+    if len(regs) == 1 and regs[0].get('token'):
+        src = Device(regs[0])
+        device.update_tokens(src.token, src.refresh or None)
+        return {'bound': True}
+    return {'bound': False, 'login_code': device.ensure_login_code()}
+
+
+def _web_tile(c, ds):
+    footer = ''
+    if c.media is not None and c.media.season > 0:
+        footer = c.media.to_subtitle()
+    elif c.year:
+        footer = str(c.year)
+    return {
+        'id': c.id, 'title': c.title, 'year': c.year, 'rating': c.rating,
+        'is4k': c.is_4k, 'footer': footer,
+        'poster': c.poster.get(device_settings=ds), 'progress': c.progress()
+    }
+
+
+@app.get('/web')
+async def web_redirect(request: Request):
+    return RedirectResponse('/web.html', status_code=307)
+
+
+@app.get('/web/api/state')
+async def web_state(request: Request):
+    d = _web_device(request)
+    out = _web_bound_or_code(d)
+    out['id'] = d.id
+    return JSONResponse(out)
+
+
+@app.get('/web/api/home')
+async def web_home(request: Request):
+    d = _web_device(request)
+    if not d.registered():
+        return JSONResponse({'bound': False, 'login_code': d.ensure_login_code()})
+    hist, newest, watching = await asyncio.gather(
+        d.kp.get_history(1),
+        d.kp.get_content(sort='created-', page=1),
+        d.kp.get_watching(subscribed=1),
+        return_exceptions=True
+    )
+
+    def ok(v):
+        return v if isinstance(v, list) else []
+
+    shelves = []
+    for title, data in (('Продолжить просмотр', hist), ('Новинки', newest), ('Я смотрю', watching)):
+        if ok(data):
+            shelves.append({'title': title, 'items': [_web_tile(i, d.settings) for i in ok(data)[:10]]})
+    return JSONResponse({'bound': True, 'shelves': shelves})
+
+
+@app.get('/web/api/item')
+async def web_item(request: Request):
+    d = _web_device(request)
+    if not d.registered():
+        return JSONResponse({'bound': False})
+    result = await d.kp.get_single_content(request.query_params.get('cid'))
+    if result is None:
+        return JSONResponse({'error': 'not found'})
+    out = {'id': result.id, 'title': result.title, 'plot': result.plot, 'year': result.year,
+           'rating': result.rating, 'poster': result.poster.get(device_settings=d.settings), 'is4k': result.is_4k}
+    if result.videos:
+        out['videos'] = [{'index': i, 'title': v.title or 'Смотреть'} for i, v in enumerate(result.videos)]
+    if result.seasons:
+        out['seasons'] = [{'n': s.n, 'episodes': [{'n': e.n, 'title': e.title, 'watched': e.watched} for e in s.episodes]}
+                          for s in result.seasons]
+    return JSONResponse(out)
+
+
+@app.get('/web/api/stream')
+async def web_stream(request: Request):
+    d = _web_device(request)
+    if not d.registered():
+        return JSONResponse({'bound': False})
+    qp = request.query_params
+    cid = qp.get('cid')
+    result = await d.kp.get_single_content(cid)
+    if result is None:
+        return JSONResponse({'error': 'not found'})
+    playable = None
+    try:
+        if qp.get('season') is not None and qp.get('ep') is not None:
+            for s in result.seasons:
+                if s.n == int(qp.get('season')):
+                    for e in s.episodes:
+                        if e.n == int(qp.get('ep')):
+                            playable = e
+                            break
+                    break
+        elif result.videos:
+            playable = result.videos[int(qp.get('video', 0))]
+    except Exception:
+        playable = None
+    if playable is None:
+        return JSONResponse({'error': 'episode not found'})
+    url, best = playable.pick_video(d.settings)
+    if not url:
+        return JSONResponse({'error': 'no video'})
+    return JSONResponse({'url': url, 'quality': best.get('quality'), 'title': playable.player_title()})
 
 
 # Proxy
