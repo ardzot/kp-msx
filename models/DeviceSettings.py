@@ -18,6 +18,10 @@ class DeviceSettings:
         self.poster_size = data.get('poster_size', 'large')
         self.poster_proxy = data.get('poster_proxy', None)
         self.server = data.get('server', msx.LENNY)
+        qm = data.get('quality_max')
+        self.quality_max = config.QUALITY_MAX_ID if qm is None else int(qm)
+        self.protocol = data.get('protocol') or config.PROTOCOL
+        self.native_player = data.get('native_player', False)
 
     def to_dict(self):
         return {
@@ -30,7 +34,10 @@ class DeviceSettings:
             'mixed_playlist': self.mixed_playlist,
             'poster_size': self.poster_size,
             'poster_proxy': self.poster_proxy,
-            'server': self.server
+            'server': self.server,
+            'quality_max': self.quality_max,
+            'protocol': self.protocol,
+            'native_player': self.native_player
         }
 
     def to_fourk_msx_button(self):
@@ -93,6 +100,48 @@ class DeviceSettings:
             "Включите, если телевизор очень старый (Tizen или webOS до 3 версии, год выпуска ТВ до 2018 года)."
         )
         entry.update(msx.stamp(self.alternative_player))
+        return entry
+
+    QUALITY_ORDER = [1, 2, 3, 4, 0]
+    QUALITY_LABELS = {0: 'Авто', 1: '480p', 2: '720p', 3: '1080p', 4: '4K'}
+
+    def cycle_quality(self):
+        if self.quality_max not in self.QUALITY_ORDER:
+            self.quality_max = config.QUALITY_MAX_ID
+        else:
+            self.quality_max = self.QUALITY_ORDER[(self.QUALITY_ORDER.index(self.quality_max) + 1) % len(self.QUALITY_ORDER)]
+        return f'Качество: {self.QUALITY_LABELS.get(self.quality_max, self.quality_max)}'
+
+    def cycle_protocol(self):
+        self.protocol = 'hls' if self.protocol == 'hls4' else 'hls4'
+        return f'Поток: {self.protocol}'
+
+    def toggle_native(self):
+        self.native_player = not self.native_player
+
+    def to_quality_msx_button(self):
+        entry = msx.settings_button(
+            msx.QUALITY_ID, f'Качество: {self.QUALITY_LABELS.get(self.quality_max, self.quality_max)}',
+            msx.format_action(f'/msx/settings/toggle/{msx.QUALITY_ID}', module='execute'),
+            "Максимальное качество видео. Авто — берётся самое жирное от киновотча. Слабым ТВ обычно хватает 1080p: меньше нагрузка на декодер, не будет слайдшоу."
+        )
+        return entry
+
+    def to_protocol_msx_button(self):
+        entry = msx.settings_button(
+            msx.PROTOCOL_ID, f'Поток: {self.protocol}',
+            msx.format_action(f'/msx/settings/toggle/{msx.PROTOCOL_ID}', module='execute'),
+            "HLS4 — современный fMP4. HLS — классический MPEG-TS, легче для старых декодеров webOS."
+        )
+        return entry
+
+    def to_native_player_msx_button(self):
+        entry = msx.settings_button(
+            msx.NATIVE_PLAYER_ID, 'Системный плеер',
+            msx.format_action(f'/msx/settings/toggle/{msx.NATIVE_PLAYER_ID}', module='execute'),
+            "Играть встроенным плеером MSX/webOS: аппаратное декодирование, минимальная нагрузка на ТВ. Без выбора дорожек и субтитров в плеере. Лучше вместе с Потоком: hls."
+        )
+        entry.update(msx.stamp(self.native_player))
         return entry
 
     def to_posters_msx_button(self):

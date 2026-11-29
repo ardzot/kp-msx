@@ -392,6 +392,18 @@ async def settings_toggle_proxy(request: Request, setting: str):
         case msx.ALTERNATIVE_PLAYER_ID:
             await request.state.device.toggle_alternative_player()
             return msx.update_panel(msx.ALTERNATIVE_PLAYER_ID, msx.stamp(request.state.device.settings.alternative_player))
+        case msx.QUALITY_ID:
+            label = request.state.device.settings.cycle_quality()
+            request.state.device.update_settings()
+            return msx.update_panel(msx.QUALITY_ID, msx.label(label))
+        case msx.PROTOCOL_ID:
+            label = request.state.device.settings.cycle_protocol()
+            request.state.device.update_settings()
+            return msx.update_panel(msx.PROTOCOL_ID, msx.label(label))
+        case msx.NATIVE_PLAYER_ID:
+            request.state.device.settings.toggle_native()
+            request.state.device.update_settings()
+            return msx.update_panel(msx.NATIVE_PLAYER_ID, msx.stamp(request.state.device.settings.native_player))
         case _:
             return msx.empty_response()
 

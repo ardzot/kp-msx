@@ -3,39 +3,40 @@ from urllib.parse import urlencode
 import config
 from models.SubtitleTrack import SubtitleTrack
 from util import msx
-from util.proxy import make_proxy_url
 
 
 class Playable:
 
     def __init__(self, data):
         self.title = data.get('title')
-        self.video_url = Playable._extract_video_url(data)
+        self.files = data.get('files') or []
         self.subtitles = [SubtitleTrack(s) for s in data.get('subtitles', [])]
 
-    @staticmethod
-    def _extract_video_url(data):
-        video_files = None
-        if config.QUALITY is not None:
-            video_files = [i for i in data.get('files', []) if i['quality'] == config.QUALITY]
-            video_files = video_files[0] if video_files else None
+    def pick_video(self, device_settings: 'DeviceSettings' = None):
+        """Pick the best file and stream url for this device (quality cap + protocol)."""
+        if not self.files:
+            return None, None
+        qmax = device_settings.quality_max if device_settings is not None else config.QUALITY_MAX_ID
+        protocol = device_settings.protocol if device_settings is not None else config.PROTOCOL
+        pool = [f for f in self.files if (f.get('quality_id') or 0) <= qmax] or self.files
+        best = sorted(pool, key=lambda x: (x.get('quality_id') or 0))[-1]
+        urls = best.get('url') or {}
+        url = urls.get(protocol) or urls.get('hls4') or urls.get('hls') or next(iter(urls.values()), None)
+        print(f"[engine] quality={best.get('quality')} (id={best.get('quality_id')}) cap={qmax} protocol={protocol} native={getattr(device_settings, 'native_player', None)}")
+        return url, best
 
-        if video_files is None:
-            files = data.get('files', [])
-            if files:
-                # local patch: prefer the best quality that does not exceed the cap
-                capped = [f for f in files if (f.get('quality_id') or 0) <= config.QUALITY_MAX_ID]
-                video_files = sorted(capped or files, key=lambda x: x.get('quality_id'))[-1]
-
-        if video_files:
-            return video_files['url'][config.PROTOCOL]
-        return None
+    @property
+    def video_url(self):
+        url, _ = self.pick_video()
+        return url
 
     def msx_action(self, device_settings: 'DeviceSettings' = None):
-        if not self.video_url:
+        url, _ = self.pick_video(device_settings)
+        if not url:
             return "warn:Почему-то нет видео"
-
-        return msx.play_action(self.video_url, device_settings=device_settings)
+        if device_settings is not None and device_settings.native_player:
+            return f'video:{url}'
+        return msx.play_action(url, device_settings=device_settings)
 
     def msx_properties(self, device_settings: 'DeviceSettings' = None):
         props = {

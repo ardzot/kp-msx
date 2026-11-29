@@ -23,7 +23,7 @@ class Channel:
         else:
             player = config.PLAYER
 
-        if config.TIZEN:
+        if config.TIZEN or (device_settings is not None and device_settings.native_player):
             action = f'video:{self.stream}'
         else:
             action = f"video:plugin:{player}?" + urlencode({'url': url})

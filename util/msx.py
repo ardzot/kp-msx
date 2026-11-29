@@ -516,6 +516,9 @@ ALTERNATIVE_PLAYER_ID = 'alternative_player'
 POSTERS_ID = 'posters'
 MENU_ID = 'menu'
 HELP_ID = 'help'
+QUALITY_ID = 'quality_max'
+PROTOCOL_ID = 'protocol'
+NATIVE_PLAYER_ID = 'native_player'
 
 def settings_menu(device_settings: 'DeviceSettings'):
     return {
@@ -529,6 +532,9 @@ def settings_menu(device_settings: 'DeviceSettings'):
             "layout": "0,0,4,1"
         },
         "items": [
+            device_settings.to_quality_msx_button(),
+            device_settings.to_protocol_msx_button(),
+            device_settings.to_native_player_msx_button(),
             device_settings.to_fourk_msx_button(),
             device_settings.to_hdr_msx_button(),
             device_settings.to_hevc_msx_button(),
