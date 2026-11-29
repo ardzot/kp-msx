@@ -243,29 +243,26 @@ def restart():
 
 
 def home_page(sections):
-    """YouTube-style shelf page: rows of 2x2 tiles with section headers, 'Ещё ›' chip per row."""
+    """YouTube-style shelf page: one shelf per page, full-size 2:3 poster tiles."""
     pages = []
-    for i in range(0, len(sections), 2):
-        items = []
-        for j, (title, entries, more) in enumerate(sections[i:i + 2]):
-            base = j * 3
+    for title, entries, more in sections:
+        items = [{
+            'type': 'space', 'layout': '0,0,4,1', 'title': title,
+            'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False
+        }]
+        x = 0
+        for entry in entries[:5]:
+            tile = dict(entry)
+            tile['layout'] = f'{x},1,2,3'
+            tile['enumerate'] = False
+            tile['truncation'] = 'title|titleFooter'
+            items.append(tile)
+            x += 2
+        if more:
             items.append({
-                'type': 'space', 'layout': f'0,{base},4,1', 'title': title,
-                'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False
+                'type': 'button', 'layout': f'{x},1,2,3', 'label': 'Ещё ›',
+                'action': more, 'enumerate': False
             })
-            x = 0
-            for entry in entries[:5]:
-                tile = dict(entry)
-                tile['layout'] = f'{x},{base + 1},2,2'
-                tile['enumerate'] = False
-                tile['truncation'] = 'title|titleFooter'
-                items.append(tile)
-                x += 2
-            if more:
-                items.append({
-                    'type': 'button', 'layout': f'{x},{base + 1},2,2', 'label': 'Ещё ›',
-                    'action': more, 'enumerate': False
-                })
         pages.append({'items': items})
     return {"type": "pages", "headline": "Главная", "pages": pages}
 

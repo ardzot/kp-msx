@@ -76,8 +76,8 @@ class Content:
             'id': f'tile{self.id}',
             'title': self.title,
             'image': self.poster.get(device_settings=device_settings),
+            'imageFiller': 'cover',
             'truncation': 'title|titleFooter',
-            'imagePreload': True,
             "action": msx.format_action('/msx/content', params={'content_id': self.id}, module='content')
         }
         if self.media is not None and self.media.season > 0:
