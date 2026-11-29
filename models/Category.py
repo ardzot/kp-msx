@@ -21,7 +21,7 @@ class Category:
         lambda: {'id': 'search', 'title': 'Поиск', 'icon': 'search', 'path': '/msx/search_filters'},
         lambda: {'id': 'bookmarks', 'title': 'Закладки', 'icon': 'bookmark', 'path': '/msx/bookmarks'},
         lambda: {'id': 'history', 'title': 'История', 'icon': 'history', 'path': '/msx/history', 'params': {'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'id': 'watching', 'title': 'Я смотрю', 'icon': 'tv', 'path': '/msx/watching'},
+        lambda: {'id': 'watching', 'title': 'Я смотрю', 'icon': 'tv', 'path': '/msx/watching', 'params': {'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
         lambda: {'id': 'settings', 'title': 'Настройки', 'icon': 'settings', 'path': '/msx/settings/screen'}
     ]
 

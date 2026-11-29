@@ -444,9 +444,34 @@ async def history(request: Request):
 
 @app.get(ENDPOINT + '/watching')
 async def watching(request: Request):
-    result = await request.state.device.kp.get_watching(subscribed=1)
-    result = msx.content(result, "watching", 0, extra='wtf', device_settings=request.state.device.settings)
-    return result
+    device = request.state.device
+    if not device.registered():
+        return msx.unregistered_menu()
+    try:
+        page = int(request.query_params.get('page') or 1)
+    except ValueError:
+        page = 1
+    data = await device.kp.get_watching(subscribed=1, page=page)
+    items = []
+    if isinstance(data, list):
+        data.sort(key=lambda c: 0 if c.new_episodes else 1)
+        for idx, c in enumerate(data):
+            t = c.to_msx(device_settings=device.settings)
+            if idx == 0 and page <= 1:
+                t['focus'] = True
+            items.append(t)
+    root = {
+        'type': 'list',
+        'compress': True,
+        'headline': 'Я смотрю',
+        'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass'},
+        'items': items,
+    }
+    if page <= 1:
+        root['header'] = {'items': [{'type': 'space', 'layout': '0,0,10,1',
+                                     'title': 'Новые эпизоды — сверху, дальше все мои сериалы',
+                                     'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False}]}
+    return root
 
 
 @app.get(ENDPOINT + '/collections')

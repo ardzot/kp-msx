@@ -141,8 +141,8 @@ class KinoPub:
             return None
         return [Content(i['item'], Media(i['media'])) for i in result['history']]
 
-    async def get_watching(self, subscribed=0):
-        result = await self.api(f'/watching/serials', {'subscribed': subscribed})
+    async def get_watching(self, subscribed=0, page=1):
+        result = await self.api(f'/watching/serials', {'subscribed': subscribed, 'page': page})
         if result is None:
             return None
         return [Content(i) for i in result['items']]
