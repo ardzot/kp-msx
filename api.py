@@ -171,10 +171,6 @@ async def home(request: Request):
                                         genre=hf.get('genre'), year=hf.get('year'), rating=hf.get('rating'))
         tiles = [i.to_msx(device_settings=device.settings) for i in r] if isinstance(r, list) else []
 
-    for idx, t in enumerate(tiles):
-        if idx == 0 and page <= 1:
-            t['focus'] = True
-
     root = {
         'type': 'list',
         'headline': 'Главная',
@@ -186,7 +182,7 @@ async def home(request: Request):
     return root
 
 
-@app.get(ENDPOINT + '/home_filter/set')
+@app.api_route(ENDPOINT + '/home_filter/set', methods=['GET', 'POST'])
 async def home_filter_set(request: Request):
     qp = request.query_params
     device = request.state.device
@@ -212,7 +208,7 @@ async def home_filter_set(request: Request):
     return JSONResponse({'response': {'status': 200, 'data': {'action': reload}}})
 
 
-@app.get(ENDPOINT + '/home_filter/reset')
+@app.api_route(ENDPOINT + '/home_filter/reset', methods=['GET', 'POST'])
 async def home_filter_reset(request: Request):
     device = request.state.device
     hf = device.settings.home_filters or {}
@@ -454,14 +450,10 @@ async def watching(request: Request):
     items = []
     if isinstance(data, list):
         data.sort(key=lambda c: 0 if c.new_episodes else 1)
-        for idx, c in enumerate(data):
-            t = c.to_msx(device_settings=device.settings)
-            if idx == 0 and page <= 1:
-                t['focus'] = True
-            items.append(t)
+        for c in data:
+            items.append(c.to_msx(device_settings=device.settings))
     root = {
         'type': 'list',
-        'compress': True,
         'headline': 'Я смотрю',
         'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass'},
         'items': items,
