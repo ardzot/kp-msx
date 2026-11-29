@@ -208,8 +208,9 @@ async def home_filter_set(request: Request):
             hf.pop('rating', None)
     device.settings.home_filters = hf
     device.update_settings()
-    reload = msx.format_action('/msx/home', params={'page': 1}, module='content')
-    return JSONResponse({'response': {'status': 200, 'data': {'action': reload}}})
+    # MSX does not reliably re-register content on execute->content reload;
+    # a clean app reload re-opens Home (auto-execute) with the new state
+    return msx.restart()
 
 
 @app.api_route(ENDPOINT + '/home_filter/reset', methods=['GET', 'POST'])
@@ -218,8 +219,7 @@ async def home_filter_reset(request: Request):
     hf = device.settings.home_filters or {}
     device.settings.home_filters = {'tab': hf.get('tab') or 'pop'}
     device.update_settings()
-    reload = msx.format_action('/msx/home', params={'page': 1}, module='content')
-    return JSONResponse({'response': {'status': 200, 'data': {'action': reload}}})
+    return msx.restart()
 
 
 @app.get(ENDPOINT + '/home_filter/genres')
