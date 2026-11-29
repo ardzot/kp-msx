@@ -124,9 +124,24 @@ async def home(request: Request):
     device = request.state.device
     if not device.registered():
         return msx.unregistered_menu()
-    hist, newest, watching = await asyncio.gather(
+
+    async def popular(t):
+        r = await device.kp.get_content(category=t, sort='views-', page=1)
+        if not isinstance(r, list) or not r:
+            r = await device.kp.get_content(category=t, sort='rating-', page=1)
+        return r if isinstance(r, list) else []
+
+    hist, pop_m, new_m, pop_s, new_s, conc, d3, dcm, dcs, tvs, watching = await asyncio.gather(
         device.kp.get_history(1),
-        device.kp.get_content(sort='created-', page=1),
+        popular('movie'),
+        device.kp.get_content(category='movie', sort='created-', page=1),
+        popular('serial'),
+        device.kp.get_content(category='serial', sort='created-', page=1),
+        device.kp.get_content(category='concert', sort='created-', page=1),
+        device.kp.get_content(category='3d', sort='created-', page=1),
+        device.kp.get_content(category='documovie', sort='created-', page=1),
+        device.kp.get_content(category='docuserial', sort='created-', page=1),
+        device.kp.get_content(category='tvshow', sort='created-', page=1),
         device.kp.get_watching(subscribed=1),
         return_exceptions=True
     )
@@ -135,13 +150,33 @@ async def home(request: Request):
         return v if isinstance(v, list) else []
 
     paging = f'{config.MSX_HOST}/paging.html'
+
+    def more(path, **params):
+        return msx.format_action(path, params={**params, 'page': '{PAGE}'}, interaction=paging, module='content')
+
     sections = []
     if ok(hist):
-        sections.append(('Продолжить просмотр', ok(hist)[:6], msx.format_action('/msx/history', params={'page': '{PAGE}'}, interaction=paging, module='content')))
-    if ok(newest):
-        sections.append(('Новинки', ok(newest)[:6], msx.format_action('/msx/category', params={'sort': 'created-', 'page': '{PAGE}'}, interaction=paging, module='content')))
+        sections.append(('Продолжить просмотр', ok(hist)[:5], more('/msx/history')))
+    if ok(pop_m):
+        sections.append(('Популярные фильмы', ok(pop_m)[:5], more('/msx/category', category='movie', sort='views-')))
+    if ok(new_m):
+        sections.append(('Новые фильмы', ok(new_m)[:5], more('/msx/category', category='movie', sort='created-')))
+    if ok(pop_s):
+        sections.append(('Популярные сериалы', ok(pop_s)[:5], more('/msx/category', category='serial', sort='views-')))
+    if ok(new_s):
+        sections.append(('Новые сериалы', ok(new_s)[:5], more('/msx/category', category='serial', sort='created-')))
     if ok(watching):
-        sections.append(('Я смотрю', ok(watching)[:6], msx.format_action('/msx/watching', module='content')))
+        sections.append(('Я смотрю', ok(watching)[:5], more('/msx/watching')))
+    if ok(conc):
+        sections.append(('Новые концерты', ok(conc)[:5], more('/msx/category', category='concert', sort='created-')))
+    if ok(d3):
+        sections.append(('Новое в 3D', ok(d3)[:5], more('/msx/category', category='3d', sort='created-')))
+    if ok(dcm):
+        sections.append(('Новые ДокуФильмы', ok(dcm)[:5], more('/msx/category', category='documovie', sort='created-')))
+    if ok(dcs):
+        sections.append(('Новые Докусериалы', ok(dcs)[:5], more('/msx/category', category='docuserial', sort='created-')))
+    if ok(tvs):
+        sections.append(('Новые ТВ шоу', ok(tvs)[:5], more('/msx/category', category='tvshow', sort='created-')))
     return msx.home_page(sections)
 
 

@@ -30,6 +30,11 @@ class Content:
         self.poster = Poster((data.get('posters') or {}))
 
         self.rating = data.get('imdb_rating') or data.get('kinopoisk_rating')
+        self.kinopoisk_rating = data.get('kinopoisk_rating') or data.get('kinopoisk')
+        self.imdb_rating = data.get('imdb_rating')
+        self.ac3 = bool(data.get('ac3'))
+        self.quality_h = data.get('quality')
+        self.is_4k = data.get('quality') == 2160
         self.is_4k = data.get('quality') == 2160
 
         self.bookmarks = data.get('bookmarks')
@@ -39,6 +44,7 @@ class Content:
         self.watched = data.get('watched') == 1
         self.time = data.get('time')
         self.duration = data.get('duration')
+        self.finished = data.get('finished')
 
         self.videos = None
 
@@ -82,14 +88,26 @@ class Content:
                 footer = str(self.year)
             if self.new_episodes is not None:
                 footer += (' · ' if footer else '') + f'+{self.new_episodes} эп.'
+            if self.finished:
+                footer += (' · ' if footer else '') + 'завершён'
             entry['titleFooter'] = footer
-        # tvOS-style accents: each element says exactly one thing
-        if self.rating:
-            entry['stamp'] = f'{{ico:stars}} {self.rating}'
-            entry['stampColor'] = 'msx-glass'
-        if self.is_4k:
-            entry['tag'] = '4K'
+        # kino.watch card parity: quality+AC3 badges top-right, KP/IMDb ratings bottom-right
+        tags = []
+        if self.quality_h:
+            tags.append('4K' if self.quality_h >= 2160 else ('HD' if self.quality_h >= 1080 else 'SD'))
+        if self.ac3:
+            tags.append('AC3')
+        if tags:
+            entry['tag'] = ' · '.join(tags)
             entry['tagColor'] = 'msx-glass'
+        parts = []
+        if self.kinopoisk_rating:
+            parts.append(f'★{self.kinopoisk_rating}')
+        if self.imdb_rating:
+            parts.append(f'IMDb {self.imdb_rating}')
+        if parts:
+            entry['stamp'] = ' '.join(parts)
+            entry['stampColor'] = 'msx-glass'
         p = self.progress()
         if p is not None:
             entry['progress'] = p
