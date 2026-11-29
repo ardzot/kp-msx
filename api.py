@@ -178,8 +178,7 @@ async def home(request: Request):
 
     root = {
         'type': 'list',
-        'headline': 'Главная',
-        'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass'},
+        'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass', 'title': 'Title'},
         'items': tiles,
     }
     if page <= 1:
@@ -459,14 +458,9 @@ async def watching(request: Request):
             items.append(c.to_msx(device_settings=device.settings))
     root = {
         'type': 'list',
-        'headline': 'Я смотрю',
-        'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass'},
+        'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass', 'title': 'Title'},
         'items': items,
     }
-    if page <= 1:
-        root['header'] = {'items': [{'type': 'space', 'layout': '0,0,10,1',
-                                     'title': 'Новые эпизоды — сверху, дальше все мои сериалы',
-                                     'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False}]}
     return root
 
 
