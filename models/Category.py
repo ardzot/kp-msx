@@ -51,12 +51,17 @@ class Category:
             self.options = data.get('options')
 
     def to_msx(self):
-        return {
+        entry = {
             "type": "default",
             "label": self.title,
             "icon": self.icon,
             "data": msx.format_action(self.path, params=self.params, interaction=self.interaction, options=self.options)
         }
+        if self.id == 'home':
+            # open the home shelves automatically on app start / menu reload
+            entry['focus'] = True
+            entry['execute'] = True
+        return entry
 
     def to_msx_settings_button(self):
         entry = {

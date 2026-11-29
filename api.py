@@ -151,7 +151,7 @@ async def home(request: Request):
         return v if isinstance(v, list) else []
 
     def tiles(v):
-        return [i.to_msx(device_settings=device.settings) for i in ok(v)[:7]]
+        return [i.to_msx(device_settings=device.settings) for i in ok(v)[:14]]
 
     def dedup(items):
         seen, out = set(), []
@@ -180,9 +180,10 @@ async def home(request: Request):
         'new': (tiles(new_mixed), more('/msx/category', sort='created-')),
     }
     shelf_tiles, shelf_more = tab_sources[tab]
-    shelf_tiles = dedup(shelf_tiles)[:7]
-    for i, t in enumerate(shelf_tiles):
-        t['layout'] = f'{i * 2},1,2,3'
+    shelf_tiles = dedup(shelf_tiles)[:14]
+    for idx, t in enumerate(shelf_tiles):
+        row, x = divmod(idx, 7)
+        t['layout'] = f'{x * 2},{1 + row * 3},2,3'
 
     tabs_row = []
     for i, (code, label) in enumerate(tabs_meta):
@@ -201,8 +202,6 @@ async def home(request: Request):
         first_items[0]['focus'] = False
         first_tile = next(i for i in first_items if i.get('type') != 'button')
         first_tile['focus'] = True
-    if shelf_more:
-        first_items.append({'type': 'button', 'layout': '14,1,2,3', 'label': 'Ещё ›', 'action': shelf_more, 'enumerate': False})
 
     sections = []
     if ok(pop_s):
