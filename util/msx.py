@@ -242,27 +242,34 @@ def restart():
     }
 
 
-def home_page(sections):
-    """YouTube-style shelf page: one shelf per page, full-size 2:3 poster tiles."""
+def home_page(sections, first_items=None):
+    """Shelf pages: one shelf per screen, full-size 2:3 tiles, deduped per shelf."""
     pages = []
+    if first_items is not None:
+        pages.append({'items': first_items})
     for title, entries, more in sections:
         items = [{
             'type': 'space', 'layout': '0,0,4,1', 'title': title,
             'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False
         }]
+        seen = set()
         x = 0
-        for entry in entries[:5]:
+        for entry in entries:
+            eid = str(entry.get('id'))
+            if eid in seen:
+                continue
+            seen.add(eid)
             tile = dict(entry)
+            tile['id'] = f'tile{x}_{eid}'
             tile['layout'] = f'{x},1,2,3'
             tile['enumerate'] = False
             tile['truncation'] = 'title|titleFooter'
             items.append(tile)
             x += 2
+            if x >= 10:
+                break
         if more:
-            items.append({
-                'type': 'button', 'layout': f'{x},1,2,3', 'label': 'Ещё ›',
-                'action': more, 'enumerate': False
-            })
+            items.append({'type': 'button', 'layout': f'{x},1,2,3', 'label': 'Ещё ›', 'action': more, 'enumerate': False})
         pages.append({'items': items})
     return {"type": "pages", "headline": "Главная", "pages": pages}
 

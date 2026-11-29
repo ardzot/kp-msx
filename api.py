@@ -125,24 +125,25 @@ async def home(request: Request):
     if not device.registered():
         return msx.unregistered_menu()
 
-    async def popular(t):
-        r = await device.kp.get_content(category=t, sort='views-', page=1)
+    async def popular(t, sort_primary='views-', sort_fallback='rating-'):
+        r = await device.kp.get_content(category=t, sort=sort_primary, page=1)
         if not isinstance(r, list) or not r:
-            r = await device.kp.get_content(category=t, sort='rating-', page=1)
+            r = await device.kp.get_content(category=t, sort=sort_fallback, page=1)
         return r if isinstance(r, list) else []
 
-    hist, pop_m, new_m, pop_s, new_s, conc, d3, dcm, dcs, tvs, watching = await asyncio.gather(
+    hist, pop_m, hot_m, new_mixed, pop_s, new_s, watching, conc, d3, dcm, dcs, tvs = await asyncio.gather(
         device.kp.get_history(1),
         popular('movie'),
-        device.kp.get_content(category='movie', sort='created-', page=1),
+        popular('movie', 'rating-', 'imdb_rating-'),
+        device.kp.get_content(sort='created-', page=1),
         popular('serial'),
         device.kp.get_content(category='serial', sort='created-', page=1),
+        device.kp.get_watching(subscribed=1),
         device.kp.get_content(category='concert', sort='created-', page=1),
         device.kp.get_content(category='3d', sort='created-', page=1),
         device.kp.get_content(category='documovie', sort='created-', page=1),
         device.kp.get_content(category='docuserial', sort='created-', page=1),
         device.kp.get_content(category='tvshow', sort='created-', page=1),
-        device.kp.get_watching(subscribed=1),
         return_exceptions=True
     )
 
@@ -152,18 +153,56 @@ async def home(request: Request):
     def tiles(v):
         return [i.to_msx(device_settings=device.settings) for i in ok(v)[:5]]
 
+    def dedup(items):
+        seen, out = set(), []
+        for i in items:
+            eid = str(i.get('id'))
+            if eid in seen:
+                continue
+            seen.add(eid)
+            out.append(i)
+        return out
+
     paging = f'{config.MSX_HOST}/paging.html'
 
     def more(path, **params):
         return msx.format_action(path, params={**params, 'page': '{PAGE}'}, interaction=paging, module='content')
 
+    tabs_meta = [('hist', 'История'), ('pop', 'Популярное'), ('hot', 'Горячее'), ('new', 'Новинки')]
+    tab = request.query_params.get('tab') or 'hist'
+    if tab not in [c for c, _ in tabs_meta]:
+        tab = 'hist'
+
+    tab_sources = {
+        'hist': (tiles(hist), more('/msx/history')),
+        'pop': (tiles(pop_m), more('/msx/category', category='movie', sort='views-')),
+        'hot': (tiles(hot_m), more('/msx/category', category='movie', sort='rating-')),
+        'new': (tiles(new_mixed), more('/msx/category', sort='created-')),
+    }
+    shelf_tiles, shelf_more = tab_sources[tab]
+    shelf_tiles = dedup(shelf_tiles)[:5]
+
+    tabs_row = []
+    for i, (code, label) in enumerate(tabs_meta):
+        btn = {
+            'type': 'button', 'layout': f'{i * 3},0,3,1',
+            'label': ('▾ ' + label) if code == tab else label,
+            'action': msx.format_action('/msx/home', params={'tab': code}, module='content'),
+        }
+        if code == tab:
+            btn['stampColor'] = 'msx-blue'
+            btn['stamp'] = '{ico:check}'
+        tabs_row.append(btn)
+
+    first_items = tabs_row + shelf_tiles
+    if shelf_tiles:
+        first_items[0]['focus'] = False
+        first_tile = next(i for i in first_items if i.get('type') != 'button')
+        first_tile['focus'] = True
+    if shelf_more:
+        first_items.append({'type': 'button', 'layout': '10,1,2,3', 'label': 'Ещё ›', 'action': shelf_more, 'enumerate': False})
+
     sections = []
-    if ok(hist):
-        sections.append(('Продолжить просмотр', tiles(hist), more('/msx/history')))
-    if ok(pop_m):
-        sections.append(('Популярные фильмы', tiles(pop_m), more('/msx/category', category='movie', sort='views-')))
-    if ok(new_m):
-        sections.append(('Новые фильмы', tiles(new_m), more('/msx/category', category='movie', sort='created-')))
     if ok(pop_s):
         sections.append(('Популярные сериалы', tiles(pop_s), more('/msx/category', category='serial', sort='views-')))
     if ok(new_s):
@@ -180,7 +219,7 @@ async def home(request: Request):
         sections.append(('Новые Докусериалы', tiles(dcs), more('/msx/category', category='docuserial', sort='created-')))
     if ok(tvs):
         sections.append(('Новые ТВ шоу', tiles(tvs), more('/msx/category', category='tvshow', sort='created-')))
-    return msx.home_page(sections)
+    return msx.home_page(sections, first_items=first_items)
 
 
 @app.get(ENDPOINT + '/registration')
