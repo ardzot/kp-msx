@@ -14,6 +14,7 @@ class Video(Playable):
 
         self.content_id = content_id
         self.content_title = content_title
+        self.play_ctx = {'cid': content_id}
 
         self.title = data.get('title')
 

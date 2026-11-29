@@ -9,6 +9,8 @@ function HlsPlayer() {
     var player = null;
     var ready = false;
     var ended = false;
+    var streamUrl = null;
+    var posTimer = null;
 
     //--------------------------------------------------------------------------
     //Audio & Subtitle Tracks
@@ -643,6 +645,7 @@ function HlsPlayer() {
     };
     var onPaused = function() {
         TVXVideoPlugin.stopLoading();
+        postPosition();
         TVXVideoPlugin.setState(TVXVideoState.PAUSED);
     };
     var onContinue = function() {
@@ -707,6 +710,7 @@ function HlsPlayer() {
         if (!ended) {
             ended = true;
             TVXVideoPlugin.debug("HLS video ended");
+            postPosition();
             TVXVideoPlugin.stopPlayback();
         }
     };
@@ -734,6 +738,31 @@ function HlsPlayer() {
         }
     };
 
+    var startPositionReporting = function() {
+        if (posTimer != null) { clearInterval(posTimer); posTimer = null; }
+        if (!TVXServices.urlParams.get("cid")) return;
+        postPosition();
+        posTimer = setInterval(postPosition, 30000);
+    };
+    var postPosition = function() {
+        if (player == null || streamUrl == null) return;
+        var cid = TVXServices.urlParams.get("cid");
+        var devId = TVXServices.urlParams.get("id");
+        if (!cid || !devId) return;
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open("POST", "/msx/position?id=" + encodeURIComponent(devId), true);
+            xhr.setRequestHeader("Content-Type", "application/json");
+            xhr.send(JSON.stringify({
+                cid: cid,
+                season: TVXServices.urlParams.get("season"),
+                ep: TVXServices.urlParams.get("ep"),
+                position: Math.round(player.currentTime || 0),
+                duration: Math.round(player.duration || 0)
+            }));
+        } catch (e) { }
+    };
+
     this.init = function() {
         player = document.getElementById("player");
         player.addEventListener("canplay", onReady);
@@ -752,6 +781,8 @@ function HlsPlayer() {
             var url = TVXServices.urlParams.get("url");
             if (TVXTools.isFullStr(url)) {
                 TVXVideoPlugin.startLoading();
+                streamUrl = url;
+                startPositionReporting();
 
                 if (Hls.isSupported()) {
                     // webOS-tuned defaults: smaller buffers (limited TV heap),
@@ -788,6 +819,7 @@ function HlsPlayer() {
     };
     this.dispose = function() {
         if (player != null) {
+            postPosition();
             player.removeEventListener("canplay", onReady);
             player.removeEventListener("error", onError);
             player.removeEventListener("ended", onEnded);
@@ -803,6 +835,7 @@ function HlsPlayer() {
             hls.destroy();
             hls = null;
         }
+        if (posTimer != null) { clearInterval(posTimer); posTimer = null; }
     };
     this.play = function() {
         if (player != null) {

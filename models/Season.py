@@ -1,4 +1,5 @@
 from models.Episode import Episode
+from util import msx
 
 
 
@@ -17,6 +18,7 @@ class Season:
         items = []
         for i, episode in enumerate(self.episodes):
             entry = {
+                "id": f'ep{episode.n}',
                 "label": episode.menu_title(),
                 "playerLabel": episode.player_title(),
                 'action': episode.msx_action(device_settings=device_settings),
@@ -28,6 +30,17 @@ class Season:
             if p is not None:
                 entry['progress'] = p
                 entry['progressColor'] = 'msx-blue'
+            entry['options'] = {
+                'headline': f'Сезон {self.n} · {episode.title}',
+                'items': [{
+                    'type': 'button',
+                    'label': 'Не просмотрено' if episode.watched else 'Просмотрено',
+                    'action': msx.format_action('/msx/toggle_watched', params={
+                        'content_id': self.content_id, 'season': self.n, 'episode': episode.n,
+                        'watched': int(episode.watched), 'row': f'ep{episode.n}'
+                    }, module='execute')
+                }]
+            }
             items.append(entry)
         return items
 

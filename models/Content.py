@@ -67,9 +67,11 @@ class Content:
 
     def to_msx(self, device_settings: 'DeviceSettings' = None):
         entry = {
+            'id': f'tile{self.id}',
             'title': self.title,
             'image': self.poster.get(device_settings=device_settings),
             'truncation': 'title|titleFooter',
+            'imagePreload': True,
             "action": msx.format_action('/msx/content', params={'content_id': self.id}, module='content')
         }
         if self.media is not None and self.media.season > 0:
@@ -92,6 +94,19 @@ class Content:
         if p is not None:
             entry['progress'] = p
             entry['progressColor'] = 'msx-blue'
+        # quick actions on menu button (options work on content pages, not panels)
+        options = [{
+            'type': 'button',
+            'label': ('Убрать из' if self.subscribed else 'Добавить в') + ' «Я смотрю»',
+            'action': msx.format_action('/msx/toggle_subscription', params={'content_id': self.id}, module='execute'),
+        }]
+        if not self.seasons:
+            options.append({
+                'type': 'button',
+                'label': 'Не просмотрено' if self.watched else 'Просмотрено',
+                'action': msx.format_action('/msx/toggle_watched', params={'content_id': self.id, 'watched': int(bool(self.watched)), 'scope': 'movie'}, module='execute'),
+            })
+        entry['options'] = {'items': options}
         return entry
 
     def msx_action(self, device_settings: 'DeviceSettings' = None):
@@ -107,12 +122,23 @@ class Content:
     BOOKMARK_BUTTON_ID = "bookmark_button"
     WATCH_BUTTON_ID = "watch_button"
     TRAILER_BUTTON_ID = "trailer_button"
+    WATCHED_BUTTON_ID = "watched_button"
+
+    def to_watched_button(self):
+        label = '{ico:msx-green:check} Просмотрено' if self.watched else '{ico:blank} Не просмотрено'
+        return {
+            "id": self.WATCHED_BUTTON_ID,
+            "type": "button",
+            "layout": "8,5,1,1",
+            "label": label,
+            'action': msx.format_action('/msx/toggle_watched', params={'content_id': self.id, 'watched': int(bool(self.watched)), 'scope': 'movie'}, module='execute'),
+        }
 
     def to_subscription_button(self, in_content=False):
         if self.subscribed:
-            label = "{ico:msx-yellow:new-releases}"
+            label = "{ico:msx-yellow:new-releases} В «Я смотрю»"
         else:
-            label = "{ico:msx-white:new-releases}"
+            label = "{ico:msx-white:new-releases} В «Я смотрю»"
         button = {
             "id": self.SUBSCRIPTION_BUTTON_ID,
             "type": "button",
@@ -243,6 +269,9 @@ class Content:
         if self.trailer:
             buttons.append(self.to_trailer_button(in_content=True, device_settings=device_settings))
 
+        if not self.seasons:
+            buttons.append(self.to_watched_button())
+
         watch_button = {
             "id": self.WATCH_BUTTON_ID,
             "type": "button",
@@ -347,7 +376,7 @@ class Content:
                 "label": f"Cезон {season.n}",
                 'stamp': '{ico:check}' if season.watched else None,
                 'focus': not season.watched,
-                "action": msx.format_action('/msx/episodes', params={'content_id': self.id, 'season': season.n}, module='panel')
+                "action": msx.format_action('/msx/episodes', params={'content_id': self.id, 'season': season.n}, module='content')
             })
         return entry
 

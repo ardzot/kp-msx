@@ -36,7 +36,7 @@ class Playable:
             return "warn:Почему-то нет видео"
         if device_settings is not None and device_settings.native_player:
             return f'video:{url}'
-        return msx.play_action(url, device_settings=device_settings)
+        return msx.play_action(url, device_settings=device_settings, play_ctx=getattr(self, 'play_ctx', None))
 
     def msx_properties(self, device_settings: 'DeviceSettings' = None):
         props = {

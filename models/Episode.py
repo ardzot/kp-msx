@@ -20,6 +20,7 @@ class Episode(Playable):
         self.watched = data.get('watched') == 1
         self.time = data.get('time')
         self.duration = data.get('duration')
+        self.play_ctx = {'cid': self.content_id, 'season': self.season, 'ep': self.n}
 
     def progress(self):
         try:

@@ -333,25 +333,40 @@ async def single_collection(request: Request):
 
 @app.post(ENDPOINT + '/play')
 async def play(request: Request):
-    content_id = request.query_params.get('content_id')
-    season = request.query_params.get('season')
-    episode = request.query_params.get('episode')
-    result = await request.state.device.kp.get_single_content(request.query_params.get('content_id'))
+    # On playback start: register position in kino.watch (history entry).
+    # NO watched toggle here - watching status is driven by real position.
+    qp = request.query_params
+    season = qp.get('season')
+    episode = qp.get('episode')
+    try:
+        await request.state.device.kp.highlight(
+            qp.get('content_id'),
+            int(season) if season is not None else None,
+            int(episode) if episode is not None else None,
+            0
+        )
+    except Exception as ex:
+        print('[play] highlight failed:', ex)
+    return msx.empty_response()
 
-    if season is not None and episode is not None:
-        for _season in result.seasons:
-            if _season.n != int(season):
-                continue
-            for _episode in _season.episodes:
-                if _episode.n == int(episode):
-                    if not _episode.watched:
-                        await request.state.device.kp.toggle_watched(content_id, season, episode)
-                    break
-            break
-    else:
-        if not result.watched:
-            await request.state.device.kp.toggle_watched(content_id)
 
+@app.post(ENDPOINT + '/position')
+async def position(request: Request):
+    """Player reports playback position every 30s / on pause / end / close."""
+    d = request.state.device
+    try:
+        body = await request.json()
+        cid = int(body.get('cid'))
+        pos = int(body.get('position') or 0)
+        dur = int(body.get('duration') or 0)
+        season = int(body['season']) if body.get('season') is not None else None
+        ep = int(body['ep']) if body.get('ep') is not None else None
+        if dur > 0 and pos >= dur * 0.92:
+            await d.kp.toggle_watched(cid, season, ep)
+        else:
+            await d.kp.highlight(cid, season, ep, pos)
+    except Exception as ex:
+        print('[position] bad report:', ex)
     return msx.empty_response()
 
 
@@ -361,6 +376,30 @@ async def toggle_subscription(request: Request):
     await request.state.device.kp.toggle_subscription(content_id)
     result = await request.state.device.kp.get_single_content(content_id)
     return msx.update_content(Content.SUBSCRIPTION_BUTTON_ID, result.to_subscription_button())
+
+
+@app.post(ENDPOINT + '/toggle_watched')
+async def toggle_watched_route(request: Request):
+    qp = request.query_params
+    cid = qp.get('content_id')
+    now = qp.get('watched') != '1'
+    season = qp.get('season')
+    episode = qp.get('episode')
+    s = int(season) if season is not None else None
+    e = int(episode) if episode is not None else None
+    await request.state.device.kp.toggle_watched(cid, s, e)
+    row = qp.get('row')
+    if row:
+        return msx.update_panel(row, {
+            'stamp': '{ico:check}' if now else '{ico:blank}',
+            'stampColor': 'msx-glass' if now else 'transparent'
+        })
+    if qp.get('scope') == 'movie':
+        result = await request.state.device.kp.get_single_content(cid)
+        if result is not None:
+            result.watched = now
+            return msx.update_content('watched_button', result.to_watched_button())
+    return msx.empty_response()
 
 
 @app.post(ENDPOINT + '/toggle_bookmark')

@@ -660,11 +660,14 @@ def poster_settings_panel(posters: list['Poster']):
             "items": items
         }
 
-def play_action(video_url, device_settings: 'DeviceSettings' = None, disable_proxy=False):
+def play_action(video_url, device_settings: 'DeviceSettings' = None, disable_proxy=False, play_ctx=None):
     url = make_proxy_url(video_url) if device_settings is not None and device_settings.proxy and not disable_proxy else video_url
     player = config.ALTERNATIVE_PLAYER if device_settings is not None and device_settings.alternative_player else config.PLAYER
 
     if config.TIZEN:
         return f'video:{url}'
     else:
-        return f"video:plugin:{player}?" + urlencode({'url': url})
+        params = {'url': url, 'id': '{ID}'}
+        if play_ctx:
+            params.update(play_ctx)
+        return f"video:plugin:{player}?" + urlencode(params)

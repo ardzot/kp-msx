@@ -1,4 +1,5 @@
 import aiohttp
+import time
 
 import config
 from models.Category import Category
@@ -48,10 +49,17 @@ class KinoPub:
             result = await response.json()
             return result
 
+    _types_cache = {'time': 0, 'items': None}
+
     async def get_content_categories(self):
+        # /types rarely changes: cache raw items for 5 minutes (menu opens instantly)
+        if KinoPub._types_cache['items'] is not None and time.time() - KinoPub._types_cache['time'] < 300:
+            return [Category(i) for i in KinoPub._types_cache['items']]
         result = await self.api('/types')
         if result is None:
             return None
+        KinoPub._types_cache['items'] = result['items']
+        KinoPub._types_cache['time'] = time.time()
         return [Category(i) for i in result['items']]
 
     async def get_genres(self, category=None):
@@ -166,6 +174,15 @@ class KinoPub:
         if episode is not None:
             params['video'] = episode
         await self.api(f'/watching/toggle', params)
+
+    async def highlight(self, content_id, season=None, episode=None, time_pos=0):
+        """Save playback position (creates/updates history) - kino.watch style."""
+        params = {'id': content_id, 'time': time_pos}
+        if season is not None:
+            params['season'] = season
+        if episode is not None:
+            params['video'] = episode
+        await self.api('/watching/highlight', params, method='POST')
 
     async def toggle_subscription(self, content_id):
         await self.api('/watching/togglewatchlist', {'id': content_id})
