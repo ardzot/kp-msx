@@ -154,8 +154,10 @@ async def home(request: Request):
                           'action': msx.format_action('/msx/home_filter/set', params={'year': '{INPUT}'},
                                                      interaction='http://msx.benzac.de/interaction/input.html',
                                                      options='text:10|ru|Год, например 2020', module='execute')})
+            rating_val = hf.get('rating')
+            rating_label = f'{rating_val:g}+' if rating_val is not None else 'все'
             items.append({'type': 'button', 'layout': '6,1,3,1',
-                          'label': f"Рейтинг: {hf.get('rating') or 'все'}",
+                          'label': f'Рейтинг: {rating_label}',
                           'action': msx.format_action('/msx/home_filter/ratings', module='panel')})
             if filters_active:
                 items.append({'type': 'button', 'layout': '9,1,3,1', 'label': 'Сбросить',
