@@ -148,9 +148,6 @@ async def home(request: Request):
             btn = {'type': 'button', 'layout': f'{i * 3},0,3,1',
                    'label': ('▾ ' + label) if code == tab else label,
                    'action': msx.format_action('/msx/home_filter/set', params={'tab': code}, module='execute')}
-            if code == tab:
-                btn['stampColor'] = 'msx-blue'
-                btn['stamp'] = '{ico:check}'
             items.append(btn)
         if tab != 'hist':
             filters_active = bool(hf.get('genre') or hf.get('year') or hf.get('rating'))
@@ -159,9 +156,7 @@ async def home(request: Request):
                           'action': msx.format_action('/msx/home_filter/genres', module='panel')})
             items.append({'type': 'button', 'layout': '3,1,3,1',
                           'label': f"Год: {hf.get('year') or 'все'}",
-                          'action': msx.format_action('/msx/home_filter/set', params={'year': '{INPUT}'},
-                                                     interaction='http://msx.benzac.de/interaction/input.html',
-                                                     options='text:10|ru|Год, например 2020', module='execute')})
+                          'action': msx.format_action('/msx/home_filter/years', module='panel')})
             rating_val = hf.get('rating')
             rating_label = f'{rating_val:g}+' if rating_val is not None else 'все'
             items.append({'type': 'button', 'layout': '6,1,3,1',
@@ -248,6 +243,16 @@ async def home_filter_genres(request: Request):
             items.append({'type': 'button', 'label': g.title,
                           'action': msx.format_action('/msx/home_filter/set', params={'genre': g.id, 'genre_title': g.title}, module='execute')})
     return {'type': 'list', 'headline': 'Жанр', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
+
+
+@app.get(ENDPOINT + '/home_filter/years')
+async def home_filter_years(request: Request):
+    items = [{'type': 'button', 'label': 'Без года',
+              'action': msx.format_action('/msx/home_filter/set', params={'year': ''}, module='execute')}]
+    for y in range(2026, 2015, -1):
+        items.append({'type': 'button', 'label': str(y),
+                      'action': msx.format_action('/msx/home_filter/set', params={'year': y}, module='execute')})
+    return {'type': 'list', 'headline': 'Год', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
 
 
 @app.get(ENDPOINT + '/home_filter/ratings')
