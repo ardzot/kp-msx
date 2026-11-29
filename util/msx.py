@@ -243,13 +243,11 @@ def restart():
 
 
 def home_page(sections, first_items=None):
-    """Shelf pages: one shelf per screen, full-size 2:3 tiles, deduped per shelf."""
-    pages = []
-    if first_items is not None:
-        pages.append({'items': first_items})
-    for title, entries, more in sections:
+    """Compressed 16x8 grid: two full-poster shelves per screen, stacked vertically."""
+
+    def shelf(title, entries, more, y):
         items = [{
-            'type': 'space', 'layout': '0,0,4,1', 'title': title,
+            'type': 'space', 'layout': f'0,{y},4,1', 'title': title,
             'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False
         }]
         seen = set()
@@ -260,18 +258,32 @@ def home_page(sections, first_items=None):
                 continue
             seen.add(eid)
             tile = dict(entry)
-            tile['id'] = f'tile{x}_{eid}'
-            tile['layout'] = f'{x},1,2,3'
+            tile['id'] = f'tile{y}_{x}_{eid}'
+            tile['layout'] = f'{x},{y + 1},2,3'
             tile['enumerate'] = False
             tile['truncation'] = 'title|titleFooter'
             items.append(tile)
             x += 2
-            if x >= 10:
+            if x >= 14:
                 break
         if more:
-            items.append({'type': 'button', 'layout': f'{x},1,2,3', 'label': 'Ещё ›', 'action': more, 'enumerate': False})
+            items.append({'type': 'button', 'layout': f'{x},{y + 1},2,3', 'label': 'Ещё ›', 'action': more, 'enumerate': False})
+        return items
+
+    pages = []
+    if first_items is not None:
+        items = list(first_items)
+        if sections:
+            title, entries, more = sections[0]
+            items += shelf(title, entries, more, 4)
+            sections = sections[1:]
         pages.append({'items': items})
-    return {"type": "pages", "headline": "Главная", "pages": pages}
+    for i in range(0, len(sections), 2):
+        items = []
+        for j, (title, entries, more) in enumerate(sections[i:i + 2]):
+            items += shelf(title, entries, more, j * 4)
+        pages.append({'items': items})
+    return {"type": "pages", "headline": "Главная", "compress": True, "pages": pages}
 
 
 def content(entries, category, page, extra=None, decompress=None, device_settings: 'DeviceSettings' = None):
