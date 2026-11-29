@@ -12,7 +12,7 @@ class Category:
     }
 
     STATIC_CATEGORIES = [
-        lambda: {'id': 'home', 'title': 'Главная', 'icon': 'home', 'path': '/msx/home'},
+        lambda: {'id': 'home', 'title': 'Главная', 'icon': 'home', 'path': '/msx/home', 'params': {'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
         lambda: {'id': 'new', 'title': 'Новинки', 'icon': 'new-releases', 'path': '/msx/category', 'params': {'sort': 'created-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
         lambda: {'id': 'toons', 'title': 'Мультфильмы', 'icon': 'toys', 'path': '/msx/category', 'params': {'genre': '23', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
         lambda: {'id': 'anime', 'title': 'Аниме', 'icon': 'animation', 'path': '/msx/category', 'params': {'genre': '25', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},

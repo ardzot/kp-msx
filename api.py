@@ -119,108 +119,127 @@ async def menu(request: Request):
     return msx.registered_menu(categories)
 
 
+HOME_TABS = [('pop', 'Популярное'), ('hot', 'Горячее'), ('new', 'Новинки'), ('hist', 'История')]
+
+
 @app.get(ENDPOINT + '/home')
 async def home(request: Request):
     device = request.state.device
     if not device.registered():
         return msx.unregistered_menu()
+    hf = device.settings.home_filters or {}
+    tab = hf.get('tab') or 'pop'
+    try:
+        page = int(request.query_params.get('page') or 1)
+    except ValueError:
+        page = 1
 
-    async def popular(t, sort_primary='views-', sort_fallback='rating-'):
-        r = await device.kp.get_content(category=t, sort=sort_primary, page=1)
-        if not isinstance(r, list) or not r:
-            r = await device.kp.get_content(category=t, sort=sort_fallback, page=1)
-        return r if isinstance(r, list) else []
+    items, tiles = [], []
+    if page <= 1:
+        for i, (code, label) in enumerate(HOME_TABS):
+            btn = {'type': 'button', 'layout': f'{i * 4},0,4,1',
+                   'label': ('▾ ' + label) if code == tab else label,
+                   'action': msx.format_action('/msx/home_filter/set', params={'tab': code}, module='execute')}
+            if code == tab:
+                btn['stampColor'] = 'msx-blue'
+                btn['stamp'] = '{ico:check}'
+            items.append(btn)
+        if tab != 'hist':
+            filters_active = bool(hf.get('genre') or hf.get('year') or hf.get('rating'))
+            items.append({'type': 'button', 'layout': '0,1,4,1',
+                          'label': f"Жанр: {hf.get('genre_title') or 'все'}",
+                          'action': msx.format_action('/msx/home_filter/genres', module='panel')})
+            items.append({'type': 'button', 'layout': '4,1,4,1',
+                          'label': f"Год: {hf.get('year') or 'все'}",
+                          'action': msx.format_action('/msx/home_filter/set', params={'year': '{INPUT}'},
+                                                     interaction='http://msx.benzac.de/interaction/input.html',
+                                                     options='text:10|ru|Год, например 2020', module='execute')})
+            items.append({'type': 'button', 'layout': '8,1,4,1',
+                          'label': f"Рейтинг: {hf.get('rating') or 'все'}",
+                          'action': msx.format_action('/msx/home_filter/ratings', module='panel')})
+            if filters_active:
+                items.append({'type': 'button', 'layout': '12,1,4,1', 'label': 'Сбросить фильтры',
+                              'action': msx.format_action('/msx/home_filter/reset', module='execute')})
 
-    hist, pop_m, hot_m, new_mixed, pop_s, new_s, watching, conc, d3, dcm, dcs, tvs = await asyncio.gather(
-        device.kp.get_history(1),
-        popular('movie'),
-        popular('movie', 'rating-', 'imdb_rating-'),
-        device.kp.get_content(sort='created-', page=1),
-        popular('serial'),
-        device.kp.get_content(category='serial', sort='created-', page=1),
-        device.kp.get_watching(subscribed=1),
-        device.kp.get_content(category='concert', sort='created-', page=1),
-        device.kp.get_content(category='3d', sort='created-', page=1),
-        device.kp.get_content(category='documovie', sort='created-', page=1),
-        device.kp.get_content(category='docuserial', sort='created-', page=1),
-        device.kp.get_content(category='tvshow', sort='created-', page=1),
-        return_exceptions=True
-    )
+    if tab == 'hist':
+        data = await device.kp.get_history(page)
+        tiles = [i.to_msx(device_settings=device.settings) for i in data] if isinstance(data, list) else []
+    else:
+        category = None if tab == 'new' else 'movie'
+        sort = {'pop': 'views-', 'hot': 'rating-', 'new': 'created-'}[tab]
+        r = await device.kp.get_content(category=category, sort=sort, page=page,
+                                        genre=hf.get('genre'), year=hf.get('year'), rating=hf.get('rating'))
+        tiles = [i.to_msx(device_settings=device.settings) for i in r] if isinstance(r, list) else []
 
-    def ok(v):
-        return v if isinstance(v, list) else []
+    for idx, t in enumerate(tiles):
+        if idx == 0 and page <= 1:
+            t['focus'] = True
 
-    def tiles(v):
-        return [i.to_msx(device_settings=device.settings) for i in ok(v)[:14]]
-
-    def dedup(items):
-        seen, out = set(), []
-        for i in items:
-            eid = str(i.get('id'))
-            if eid in seen:
-                continue
-            seen.add(eid)
-            out.append(i)
-        return out
-
-    paging = f'{config.MSX_HOST}/paging.html'
-
-    def more(path, **params):
-        return msx.format_action(path, params={**params, 'page': '{PAGE}'}, interaction=paging, module='content')
-
-    tabs_meta = [('hist', 'История'), ('pop', 'Популярное'), ('hot', 'Горячее'), ('new', 'Новинки')]
-    tab = request.query_params.get('tab') or 'hist'
-    if tab not in [c for c, _ in tabs_meta]:
-        tab = 'hist'
-
-    tab_sources = {
-        'hist': (tiles(hist), more('/msx/history')),
-        'pop': (tiles(pop_m), more('/msx/category', category='movie', sort='views-')),
-        'hot': (tiles(hot_m), more('/msx/category', category='movie', sort='rating-')),
-        'new': (tiles(new_mixed), more('/msx/category', sort='created-')),
+    root = {
+        'type': 'list',
+        'compress': True,
+        'headline': 'Главная',
+        'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass'},
+        'items': tiles,
     }
-    shelf_tiles, shelf_more = tab_sources[tab]
-    shelf_tiles = dedup(shelf_tiles)[:14]
-    for idx, t in enumerate(shelf_tiles):
-        row, x = divmod(idx, 7)
-        t['layout'] = f'{x * 2},{1 + row * 3},2,3'
+    if page <= 1:
+        root['header'] = {'items': items}
+    return root
 
-    tabs_row = []
-    for i, (code, label) in enumerate(tabs_meta):
-        btn = {
-            'type': 'button', 'layout': f'{i * 4},0,4,1',
-            'label': ('▾ ' + label) if code == tab else label,
-            'action': msx.format_action('/msx/home', params={'tab': code}, module='content'),
-        }
-        if code == tab:
-            btn['stampColor'] = 'msx-blue'
-            btn['stamp'] = '{ico:check}'
-        tabs_row.append(btn)
 
-    first_items = tabs_row + shelf_tiles
-    if shelf_tiles:
-        first_items[0]['focus'] = False
-        first_tile = next(i for i in first_items if i.get('type') != 'button')
-        first_tile['focus'] = True
+@app.get(ENDPOINT + '/home_filter/set')
+async def home_filter_set(request: Request):
+    qp = request.query_params
+    device = request.state.device
+    hf = device.settings.home_filters or {}
+    if qp.get('tab') is not None:
+        hf['tab'] = qp.get('tab')
+    if qp.get('genre') is not None:
+        hf['genre'] = int(qp.get('genre'))
+        hf['genre_title'] = qp.get('genre_title') or str(hf['genre'])
+    if qp.get('year') is not None:
+        try:
+            hf['year'] = int(qp.get('year'))
+        except ValueError:
+            hf.pop('year', None)
+    if qp.get('rating') is not None:
+        try:
+            hf['rating'] = float(qp.get('rating'))
+        except ValueError:
+            hf.pop('rating', None)
+    device.settings.home_filters = hf
+    device.update_settings()
+    reload = msx.format_action('/msx/home', params={'page': 1}, module='content')
+    return JSONResponse({'response': {'status': 200, 'data': {'action': reload}}})
 
-    sections = []
-    if ok(pop_s):
-        sections.append(('Популярные сериалы', tiles(pop_s), more('/msx/category', category='serial', sort='views-')))
-    if ok(new_s):
-        sections.append(('Новые сериалы', tiles(new_s), more('/msx/category', category='serial', sort='created-')))
-    if ok(watching):
-        sections.append(('Я смотрю', tiles(watching), more('/msx/watching')))
-    if ok(conc):
-        sections.append(('Новые концерты', tiles(conc), more('/msx/category', category='concert', sort='created-')))
-    if ok(d3):
-        sections.append(('Новое в 3D', tiles(d3), more('/msx/category', category='3d', sort='created-')))
-    if ok(dcm):
-        sections.append(('Новые ДокуФильмы', tiles(dcm), more('/msx/category', category='documovie', sort='created-')))
-    if ok(dcs):
-        sections.append(('Новые Докусериалы', tiles(dcs), more('/msx/category', category='docuserial', sort='created-')))
-    if ok(tvs):
-        sections.append(('Новые ТВ шоу', tiles(tvs), more('/msx/category', category='tvshow', sort='created-')))
-    return msx.home_page(sections, first_items=first_items)
+
+@app.get(ENDPOINT + '/home_filter/reset')
+async def home_filter_reset(request: Request):
+    device = request.state.device
+    hf = device.settings.home_filters or {}
+    device.settings.home_filters = {'tab': hf.get('tab') or 'pop'}
+    device.update_settings()
+    reload = msx.format_action('/msx/home', params={'page': 1}, module='content')
+    return JSONResponse({'response': {'status': 200, 'data': {'action': reload}}})
+
+
+@app.get(ENDPOINT + '/home_filter/genres')
+async def home_filter_genres(request: Request):
+    genres = await request.state.device.kp.get_genres(category='movie')
+    items = []
+    if isinstance(genres, list):
+        for g in genres:
+            items.append({'type': 'button', 'label': g.title,
+                          'action': msx.format_action('/msx/home_filter/set', params={'genre': g.id, 'genre_title': g.title}, module='execute')})
+    return {'type': 'list', 'headline': 'Жанр', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
+
+
+@app.get(ENDPOINT + '/home_filter/ratings')
+async def home_filter_ratings(request: Request):
+    items = [{'type': 'button', 'label': f'{r}+',
+              'action': msx.format_action('/msx/home_filter/set', params={'rating': r}, module='execute')}
+             for r in (9, 8, 7, 6, 5)]
+    return {'type': 'list', 'headline': 'Рейтинг', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
 
 
 @app.get(ENDPOINT + '/registration')

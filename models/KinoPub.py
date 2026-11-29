@@ -68,7 +68,7 @@ class KinoPub:
             return None
         return [Genre(i) for i in result['items']]
 
-    async def get_content(self, category=None, page=1, extra=None, genre=None, sort=None):
+    async def get_content(self, category=None, page=1, extra=None, genre=None, sort=None, year=None, rating=None):
         path = '/items'
         if extra is not None:
             path += f'/{extra}'
@@ -77,6 +77,10 @@ class KinoPub:
             params['type'] = category
         if genre is not None:
             params['genre'] = genre
+        if year is not None:
+            params['year'] = year
+        if rating is not None:
+            params['rating'] = rating
         if sort is not None:
             params['sort'] = sort
         result = await self.api(path, params=params)

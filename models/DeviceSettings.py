@@ -23,6 +23,7 @@ class DeviceSettings:
         self.protocol = data.get('protocol') or config.PROTOCOL
         self.native_player = data.get('native_player', False)
         self.login_code = data.get('login_code')
+        self.home_filters = data.get('home_filters') or {}
 
     def to_dict(self):
         return {
@@ -39,7 +40,8 @@ class DeviceSettings:
             'quality_max': self.quality_max,
             'protocol': self.protocol,
             'native_player': self.native_player,
-            'login_code': self.login_code
+            'login_code': self.login_code,
+            'home_filters': self.home_filters
         }
 
     def to_fourk_msx_button(self):
