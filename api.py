@@ -149,6 +149,9 @@ async def home(request: Request):
     def ok(v):
         return v if isinstance(v, list) else []
 
+    def tiles(v):
+        return [i.to_msx(device_settings=device.settings) for i in ok(v)[:5]]
+
     paging = f'{config.MSX_HOST}/paging.html'
 
     def more(path, **params):
@@ -156,27 +159,27 @@ async def home(request: Request):
 
     sections = []
     if ok(hist):
-        sections.append(('Продолжить просмотр', ok(hist)[:5], more('/msx/history')))
+        sections.append(('Продолжить просмотр', tiles(hist), more('/msx/history')))
     if ok(pop_m):
-        sections.append(('Популярные фильмы', ok(pop_m)[:5], more('/msx/category', category='movie', sort='views-')))
+        sections.append(('Популярные фильмы', tiles(pop_m), more('/msx/category', category='movie', sort='views-')))
     if ok(new_m):
-        sections.append(('Новые фильмы', ok(new_m)[:5], more('/msx/category', category='movie', sort='created-')))
+        sections.append(('Новые фильмы', tiles(new_m), more('/msx/category', category='movie', sort='created-')))
     if ok(pop_s):
-        sections.append(('Популярные сериалы', ok(pop_s)[:5], more('/msx/category', category='serial', sort='views-')))
+        sections.append(('Популярные сериалы', tiles(pop_s), more('/msx/category', category='serial', sort='views-')))
     if ok(new_s):
-        sections.append(('Новые сериалы', ok(new_s)[:5], more('/msx/category', category='serial', sort='created-')))
+        sections.append(('Новые сериалы', tiles(new_s), more('/msx/category', category='serial', sort='created-')))
     if ok(watching):
-        sections.append(('Я смотрю', ok(watching)[:5], more('/msx/watching')))
+        sections.append(('Я смотрю', tiles(watching), more('/msx/watching')))
     if ok(conc):
-        sections.append(('Новые концерты', ok(conc)[:5], more('/msx/category', category='concert', sort='created-')))
+        sections.append(('Новые концерты', tiles(conc), more('/msx/category', category='concert', sort='created-')))
     if ok(d3):
-        sections.append(('Новое в 3D', ok(d3)[:5], more('/msx/category', category='3d', sort='created-')))
+        sections.append(('Новое в 3D', tiles(d3), more('/msx/category', category='3d', sort='created-')))
     if ok(dcm):
-        sections.append(('Новые ДокуФильмы', ok(dcm)[:5], more('/msx/category', category='documovie', sort='created-')))
+        sections.append(('Новые ДокуФильмы', tiles(dcm), more('/msx/category', category='documovie', sort='created-')))
     if ok(dcs):
-        sections.append(('Новые Докусериалы', ok(dcs)[:5], more('/msx/category', category='docuserial', sort='created-')))
+        sections.append(('Новые Докусериалы', tiles(dcs), more('/msx/category', category='docuserial', sort='created-')))
     if ok(tvs):
-        sections.append(('Новые ТВ шоу', ok(tvs)[:5], more('/msx/category', category='tvshow', sort='created-')))
+        sections.append(('Новые ТВ шоу', tiles(tvs), more('/msx/category', category='tvshow', sort='created-')))
     return msx.home_page(sections)
 
 

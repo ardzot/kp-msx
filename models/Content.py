@@ -279,20 +279,19 @@ class Content:
 
     def to_msx_content(self, device_settings: 'DeviceSettings' = None,):
 
-        buttons = [self.to_bookmark_button(in_content=True)]
-
+        # kino.watch-style continue point: next episode after the last watched one
+        continue_episode = None
         if self.seasons:
-            buttons.append(self.to_subscription_button(in_content=True))
-
-        if self.trailer:
-            buttons.append(self.to_trailer_button(in_content=True, device_settings=device_settings))
-
-        if not self.seasons:
-            buttons.append(self.to_watched_button())
-
-        # sequential placement after the wide watch button (cols 4-5)
-        for i, b in enumerate(buttons):
-            b['layout'] = f'{6 + i},5,1,1'
+            episodes = [(s, e) for s in self.seasons for e in s.episodes]
+            last_watched = None
+            for s, e in episodes:
+                if e.watched:
+                    last_watched = (s, e)
+            if last_watched is not None:
+                for s, e in episodes:
+                    if (s.n, e.n) > (last_watched[0].n, last_watched[1].n) and not e.watched:
+                        continue_episode = (s, e)
+                        break
 
         watch_button = {
             "id": self.WATCH_BUTTON_ID,
@@ -306,6 +305,34 @@ class Content:
 
         if self.videos is not None and len(self.videos) == 1:
             watch_button['properties'] = self.videos[0].msx_properties(device_settings=device_settings)
+
+        if continue_episode is not None:
+            s, e = continue_episode
+            watch_button['label'] = '▶ Продолжить'
+            watch_button['playerLabel'] = e.player_title()
+            watch_button['action'] = e.msx_action(device_settings=device_settings)
+            watch_button['properties'] = e.msx_properties(device_settings=device_settings)
+
+        buttons = [self.to_bookmark_button(in_content=True)]
+        if self.seasons:
+            buttons.append({
+                "type": "button",
+                "label": 'Серии',
+                'action': msx.format_action('/msx/seasons', params={'content_id': self.id}, module='panel'),
+            })
+        buttons.append(self.to_subscription_button(in_content=True))
+        if self.trailer:
+            buttons.append(self.to_trailer_button(in_content=True, device_settings=device_settings))
+        if not self.seasons:
+            buttons.append(self.to_watched_button())
+
+        # sequential placement after the wide watch button (cols 4-5)
+        for i, b in enumerate(buttons):
+            b['layout'] = f'{6 + i},5,1,1'
+        if continue_episode is not None:
+            watch_button['focus'] = True
+            for b in buttons:
+                b.pop('focus', None)
 
         buttons = [watch_button] + buttons
 
@@ -393,11 +420,16 @@ class Content:
             "items": []
         }
 
+        active_n = None
+        for season in self.seasons:
+            if any(e.watched for e in season.episodes):
+                active_n = season.n
+
         for season in self.seasons:
             entry['items'].append({
                 "label": f"Cезон {season.n}",
                 'stamp': '{ico:check}' if season.watched else None,
-                'focus': not season.watched,
+                'focus': season.n == active_n if active_n is not None else season.n == self.seasons[0].n,
                 "action": msx.format_action('/msx/episodes', params={'content_id': self.id, 'season': season.n}, module='content')
             })
         return entry
