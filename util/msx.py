@@ -161,7 +161,7 @@ def already_registered():
 REGISTRATION_CHECK_PERIOD = 30
 
 
-def registration(user_code):
+def registration(user_code, login_code=None):
     return {
         "type": "pages",
         "headline": "Регистрация",
@@ -179,7 +179,8 @@ def registration(user_code):
                         "type": "space",
                         "layout": "0,2,7,2",
                         "title": user_code,
-                        "titleFooter": 'Используйте этот код для добавления устройства на kino.watch или зеркале. Код действует 5 минут — не тяните. После ввода кода нажмите кнопку "Я ввел код".'
+                        "titleFooter": ('Используйте этот код для добавления устройства на kino.watch. Код действует 5 минут — не тяните. После ввода кода нажмите кнопку "Я ввел код".'
+                                        + (f'\nИли войди через браузер: {config.MSX_HOST}/login — код входа {login_code}.' if login_code else ''))
                     }, {
                         "type": "button",
                         "layout": "0,4,7,1",

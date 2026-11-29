@@ -188,6 +188,13 @@ class KinoPub:
         await self.api(f'/device/{device_id}/settings', {name: value}, 'POST')
 
     @staticmethod
+    async def validate_token(token):
+        headers = {'Authorization': 'Bearer ' + token, 'Accept-Encoding': 'br'}
+        async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
+            async with s.get(f'{config.KP_API_DOMAIN}/v1/types') as response:
+                return response.status == 200
+
+    @staticmethod
     async def get_codes():
         params = {
             'grant_type': 'device_code',

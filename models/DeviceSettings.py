@@ -22,6 +22,7 @@ class DeviceSettings:
         self.quality_max = config.QUALITY_MAX_ID if qm is None else int(qm)
         self.protocol = data.get('protocol') or config.PROTOCOL
         self.native_player = data.get('native_player', False)
+        self.login_code = data.get('login_code')
 
     def to_dict(self):
         return {
@@ -37,7 +38,8 @@ class DeviceSettings:
             'server': self.server,
             'quality_max': self.quality_max,
             'protocol': self.protocol,
-            'native_player': self.native_player
+            'native_player': self.native_player,
+            'login_code': self.login_code
         }
 
     def to_fourk_msx_button(self):

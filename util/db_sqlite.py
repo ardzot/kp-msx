@@ -30,6 +30,16 @@ def get_device_by_id(device_id):
     return to_device_dict(cursor.fetchone())
 
 
+def get_device_by_login_code(login_code):
+    cursor = connection.execute(
+        '''
+        SELECT id, code, refresh, token, settings, user_agent
+        FROM devices
+        WHERE json_extract(settings, '$.login_code') = ?1
+        ''', [login_code])
+    return to_device_dict(cursor.fetchone())
+
+
 def create_device(entry):
     settings = entry.get('settings')
     settingsJson = None if settings is None else json.dumps(settings)

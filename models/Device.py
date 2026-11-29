@@ -37,6 +37,16 @@ class Device:
     def update_code(self, code):
         db.update_device_code(self.id, code)
 
+    def ensure_login_code(self):
+        """Short numeric code for browser login (stored in device settings)."""
+        if self.settings.login_code:
+            return self.settings.login_code
+        import secrets
+        code = f'{secrets.randbelow(1000000):06d}'
+        self.settings.login_code = code
+        self.update_settings()
+        return code
+
     def update_tokens(self, token, refresh):
         db.update_device_tokens(self.id, token, refresh)
         self.token = token

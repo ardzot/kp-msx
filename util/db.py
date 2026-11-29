@@ -8,6 +8,10 @@ else:
 def get_device_by_id(device_id):
     return db.get_device_by_id(device_id)
 
+
+def get_device_by_login_code(login_code):
+    return db.get_device_by_login_code(login_code)
+
 def create_device(entry):
     return db.create_device(entry)
 

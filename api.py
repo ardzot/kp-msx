@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, FileResponse, Response
+from starlette.responses import JSONResponse, FileResponse, Response, HTMLResponse, RedirectResponse
 from starlette.staticfiles import StaticFiles
 
 import config
@@ -15,7 +15,7 @@ from models.Category import Category
 from models.Content import Content
 from models.Device import Device
 from models.KinoPub import KinoPub
-from util import msx, proxy
+from util import db, msx, proxy
 
 app = FastAPI()
 app.add_middleware(
@@ -151,11 +151,13 @@ async def registration(request: Request):
     else:
         user_code, device_code = await KinoPub.get_codes()
         request.state.device.update_code(device_code)
-        return msx.registration(user_code)
+        return msx.registration(user_code, request.state.device.ensure_login_code())
 
 
 @app.post(ENDPOINT + '/check_registration')
 async def check_registration(request: Request):
+    if request.state.device.registered():
+        return msx.restart()
     result = await KinoPub.check_registration(request.state.device.code)
     error = result.get('error') if isinstance(result, dict) else None
     silent = request.query_params.get('silent') == 'true'
@@ -471,6 +473,31 @@ async def error_page(request: Request):
 @app.get(ENDPOINT + '/too_old')
 async def too_old(request: Request):
     return msx.unsupported_version()
+
+# Browser login (token paste)
+
+@app.get('/login')
+async def login_page_redirect(request: Request):
+    return RedirectResponse('/login.html', status_code=307)
+
+
+@app.get('/web/auth')
+async def web_auth(request: Request):
+    qp = request.query_params
+    login_code = (qp.get('login_code') or '').strip()
+    token = (qp.get('token') or '').strip()
+    refresh = (qp.get('refresh') or '').strip()
+    if not login_code or not token:
+        return HTMLResponse('<meta charset="utf-8"><h3>Заполни код входа и токен.</h3><a href="/login.html">Назад</a>')
+    entry = db.get_device_by_login_code(login_code)
+    if entry is None:
+        return HTMLResponse('<meta charset="utf-8"><h3>Код входа не найден.</h3><p>На телевизоре открой «Регистрация» — там показан актуальный код входа.</p><a href="/login.html">Назад</a>')
+    if not await KinoPub.validate_token(token):
+        return HTMLResponse('<meta charset="utf-8"><h3>kino.watch не принял токен.</h3><p>Проверь, что скопировал его из консоли на странице kino.watch, где ты залогинен.</p><a href="/login.html">Назад</a>')
+    device = Device(entry)
+    device.update_tokens(token, refresh or None)
+    return HTMLResponse('<meta charset="utf-8"><h2>Готово! Устройство привязано.</h2><p>Вернись к телевизору — он сам подхватит вход.</p>')
+
 
 # Proxy
 

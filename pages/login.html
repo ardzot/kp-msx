@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>kino.watch → MSX: вход через браузер</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { background: #0d0d0f; color: #eee; font-family: -apple-system, system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; line-height: 1.55; }
+        code, pre { background: #1b1b1f; padding: 2px 6px; border-radius: 6px; font-size: 13px; word-break: break-all; }
+        pre { padding: 12px; white-space: pre-wrap; }
+        input { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #333; background: #16161a; color: #eee; margin: 4px 0 12px; font-size: 14px; }
+        button { background: #4c8bf5; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+        .step { margin: 20px 0; }
+        h1 { font-size: 22px; }
+        h2 { font-size: 16px; color: #9ab; margin: 8px 0; }
+        a { color: #7ab7ff; }
+        #pmsg { color: #aaa; min-height: 1.2em; }
+    </style>
+</head>
+<body>
+    <h1>Вход kino.watch для телевизора</h1>
+
+    <div class="step">
+        <h2>Шаг 1. Залогинься на kino.watch</h2>
+        Открой <a href="https://kino.watch" target="_blank">kino.watch</a> в новой вкладке и войди в свой аккаунт.
+    </div>
+
+    <div class="step">
+        <h2>Шаг 2. Вытащи токен</h2>
+        На вкладке kino.watch открой консоль браузера (<code>F12</code> → <code>Console</code>) и вставь туда строку:
+        <pre>copy(JSON.stringify({t: localStorage.getItem('access_token'), r: localStorage.getItem('refresh_token')}))</pre>
+        Нажми Enter — токен окажется в буфере обмена. Если <code>copy</code> не сработал, просто скопируй выведенную строку вручную.
+    </div>
+
+    <div class="step">
+        <h2>Шаг 3. Вставь строку сюда</h2>
+        <input id="paste" placeholder='Строка вида {"t":"...","r":"..."}'>
+        <button onclick="fill()">Разобрать</button>
+        <p id="pmsg"></p>
+    </div>
+
+    <div class="step">
+        <h2>Шаг 4. Код входа с экрана телевизора</h2>
+        На телевизоре открой «Регистрация» — под кодом там написан <b>код входа</b> (6 цифр). Впиши его сюда:
+        <form action="/web/auth" method="get">
+            <input name="login_code" inputmode="numeric" maxlength="6" placeholder="6-значный код входа">
+            <input name="token" id="token" placeholder="access_token">
+            <input name="refresh" id="refresh" placeholder="refresh_token (необязательно)">
+            <button type="submit">Привязать устройство</button>
+        </form>
+    </div>
+
+    <script>
+        function fill() {
+            try {
+                const d = JSON.parse(document.getElementById('paste').value);
+                document.getElementById('token').value = d.t || '';
+                document.getElementById('refresh').value = d.r || '';
+                document.getElementById('pmsg').textContent = 'Токены разобраны ✓';
+            } catch (e) {
+                document.getElementById('pmsg').textContent = 'Не похоже на JSON — вставь строку целиком.';
+            }
+        }
+    </script>
+</body>
+</html>

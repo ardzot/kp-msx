@@ -12,6 +12,10 @@ def get_device_by_id(device_id):
     return devices.find_one({'id': device_id})
 
 
+def get_device_by_login_code(login_code):
+    return devices.find_one({'settings.login_code': login_code})
+
+
 def create_device(entry):
     return devices.insert_one(entry)
 
