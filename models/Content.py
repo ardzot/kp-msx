@@ -326,9 +326,13 @@ class Content:
         if not self.seasons:
             buttons.append(self.to_watched_button())
 
-        # sequential placement after the wide watch button (cols 4-5)
-        for i, b in enumerate(buttons):
-            b['layout'] = f'{6 + i},5,1,1'
+        # sequential placement after the wide watch button (cols 4-5);
+        # buttons with text labels get 2 columns so nothing gets clipped
+        x = 6
+        for b in buttons:
+            w = 2 if b.get('id') in (self.SUBSCRIPTION_BUTTON_ID, self.WATCHED_BUTTON_ID) else 1
+            b['layout'] = f'{x},5,{w},1'
+            x += w
         if continue_episode is not None:
             watch_button['focus'] = True
             for b in buttons:
