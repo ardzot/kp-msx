@@ -80,7 +80,7 @@ class KinoPub:
         if year is not None:
             params['year'] = year
         if rating is not None:
-            params['rating'] = rating
+            params['rating'] = int(rating)
         if sort is not None:
             params['sort'] = sort
         result = await self.api(path, params=params)
