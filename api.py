@@ -448,6 +448,9 @@ async def toggle_subscription(request: Request):
     content_id = request.query_params.get('content_id')
     await request.state.device.kp.toggle_subscription(content_id)
     result = await request.state.device.kp.get_single_content(content_id)
+    if request.query_params.get('scope') == 'tile':
+        text = 'Добавлено в «Я смотрю»' if result.subscribed else 'Убрано из «Я смотрю»'
+        return msx.message(text)
     return msx.update_content(Content.SUBSCRIPTION_BUTTON_ID, result.to_subscription_button())
 
 

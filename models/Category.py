@@ -6,13 +6,18 @@ class Category:
 
     BLACKLIST = ['4k']
 
+    ICONS = {
+        'movie': 'movie', 'serial': 'tv', 'tvshow': 'live_tv', 'concert': 'audiotrack',
+        'documovie': 'description', 'docuserial': 'description', '3d': '3d_rotation', '4k': 'hq'
+    }
+
     STATIC_CATEGORIES = [
         lambda: {'id': 'home', 'title': 'Главная', 'icon': 'home', 'path': '/msx/home'},
-        lambda: {'id': 'new', 'title': 'Новинки', 'path': '/msx/category', 'params': {'sort': 'created-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'id': 'toons', 'title': 'Мультфильмы', 'path': '/msx/category', 'params': {'genre': '23', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'id': 'anime', 'title': 'Аниме', 'path': '/msx/category', 'params': {'genre': '25', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'id': 'collections', 'title': 'Подборки', 'path': '/msx/collections', 'params': {'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'id': 'sport', 'title': 'Спорт', 'path': '/msx/tv'},
+        lambda: {'id': 'new', 'title': 'Новинки', 'icon': 'new-releases', 'path': '/msx/category', 'params': {'sort': 'created-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        lambda: {'id': 'toons', 'title': 'Мультфильмы', 'icon': 'toys', 'path': '/msx/category', 'params': {'genre': '23', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        lambda: {'id': 'anime', 'title': 'Аниме', 'icon': 'animation', 'path': '/msx/category', 'params': {'genre': '25', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        lambda: {'id': 'collections', 'title': 'Подборки', 'icon': 'video_library', 'path': '/msx/collections', 'params': {'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        lambda: {'id': 'sport', 'title': 'Спорт', 'icon': 'directions_run', 'path': '/msx/tv'},
         lambda: {'id': 'search', 'title': 'Поиск', 'icon': 'search', 'path': '/msx/search_filters'},
         lambda: {'id': 'bookmarks', 'title': 'Закладки', 'icon': 'bookmark', 'path': '/msx/bookmarks'},
         lambda: {'id': 'history', 'title': 'История', 'icon': 'history', 'path': '/msx/history', 'params': {'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
@@ -28,6 +33,8 @@ class Category:
 
         self.path = data.get('path')
         self.icon = data.get('icon')
+        if not self.icon:
+            self.icon = Category.ICONS.get(self.id)
         self.params = {}
         self.interaction = None
         self.options = None

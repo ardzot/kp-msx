@@ -68,10 +68,17 @@ def unregistered_menu():
 
 
 def registered_menu(categories: 'List[Category]'):
-    # tvOS/YouTube-style landing: "Главная" shelves first, then continue watching
+    # HIG sidebar: personal first, catalog next, curated after, settings last
     cats = [category for category in categories or [] if not category.blacklisted]
-    priority = [c for c in cats if c.id == 'home'] + [c for c in cats if c.id == 'history']
-    ordered = priority + [c for c in cats if c.id not in ('home', 'history')]
+    group_map = {'search': 0, 'home': 1, 'watching': 2, 'history': 3, 'bookmarks': 4, 'settings': 99}
+    curated = {'new', 'toons', 'anime', 'collections', 'sport'}
+
+    def group(c):
+        if c.id in group_map:
+            return group_map[c.id]
+        return 10 if c.id in curated else 5
+
+    ordered = sorted(cats, key=group)
     menu = [category.to_msx() for category in ordered]
     if len(menu) == 0:
         menu = [sad_screen()]
@@ -79,7 +86,7 @@ def registered_menu(categories: 'List[Category]'):
         "reuse": False,
         "cache": False,
         "restore": False,
-        "refocus": 0,
+        "refocus": 1,
         "headline": "kino.watch",
         "options": settings_screen(),
         "menu": menu,
@@ -206,6 +213,14 @@ def code_expired():
         'response': {
             'status': 200,
             'data': {'action': 'warn:Код истёк — код живёт 5 минут. Откройте "Регистрация" заново.'}
+        }
+    }
+
+def message(text):
+    return {
+        'response': {
+            'status': 200,
+            'data': {'action': f'warn:{text}'}
         }
     }
 

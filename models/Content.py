@@ -116,7 +116,7 @@ class Content:
         options = [{
             'type': 'button',
             'label': ('Убрать из' if self.subscribed else 'Добавить в') + ' «Я смотрю»',
-            'action': msx.format_action('/msx/toggle_subscription', params={'content_id': self.id}, module='execute'),
+            'action': msx.format_action('/msx/toggle_subscription', params={'content_id': self.id, 'scope': 'tile'}, module='execute'),
         }]
         if not self.seasons:
             options.append({
@@ -290,6 +290,10 @@ class Content:
         if not self.seasons:
             buttons.append(self.to_watched_button())
 
+        # sequential placement after the wide watch button (cols 4-5)
+        for i, b in enumerate(buttons):
+            b['layout'] = f'{6 + i},5,1,1'
+
         watch_button = {
             "id": self.WATCH_BUTTON_ID,
             "type": "button",
@@ -419,7 +423,7 @@ class Content:
                 break
         entry = {
             "type": "list",
-            "headline": f'{self.title} [S{season.n}]',
+            "headline": f'{self.title} — Сезон {season.n}',
             'template': {
                 "type": "button",
                 "layout": f"0,0,8,1",
