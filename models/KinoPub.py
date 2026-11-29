@@ -210,8 +210,6 @@ class KinoPub:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
             response = await s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params)
             result = await response.json()
-            if result.get('error') is not None:
-                return None
             return result
 
     async def refresh_tokens(self):

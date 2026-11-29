@@ -68,10 +68,10 @@ def unregistered_menu():
 
 
 def registered_menu(categories: 'List[Category]'):
-    # tvOS-style landing: "Продолжить просмотр" (История) first, focused on open
+    # tvOS/YouTube-style landing: "Главная" shelves first, then continue watching
     cats = [category for category in categories or [] if not category.blacklisted]
-    history = [category for category in cats if category.id == 'history']
-    ordered = history + [category for category in cats if category.id != 'history']
+    priority = [c for c in cats if c.id == 'home'] + [c for c in cats if c.id == 'history']
+    ordered = priority + [c for c in cats if c.id not in ('home', 'history')]
     menu = [category.to_msx() for category in ordered]
     if len(menu) == 0:
         menu = [sad_screen()]
@@ -179,7 +179,7 @@ def registration(user_code):
                         "type": "space",
                         "layout": "0,2,7,2",
                         "title": user_code,
-                        "titleFooter": 'Используйте этот код для добавления устройства на kino.watch или зеркале, после ввода кода нажмите кнопку "Я ввел код".'
+                        "titleFooter": 'Используйте этот код для добавления устройства на kino.watch или зеркале. Код действует 5 минут — не тяните. После ввода кода нажмите кнопку "Я ввел код".'
                     }, {
                         "type": "button",
                         "layout": "0,4,7,1",
@@ -200,6 +200,14 @@ def code_not_entered():
         }
     }
 
+def code_expired():
+    return {
+        'response': {
+            'status': 200,
+            'data': {'action': 'warn:Код истёк — код живёт 5 минут. Откройте "Регистрация" заново.'}
+        }
+    }
+
 def delay_registration_check():
     return {
         'response': {
@@ -216,6 +224,34 @@ def restart():
             'data': {'action': 'reload'}
         }
     }
+
+
+def home_page(sections):
+    """YouTube-style shelf page: rows of 2x2 tiles with section headers, 'Ещё ›' chip per row."""
+    pages = []
+    for i in range(0, len(sections), 2):
+        items = []
+        for j, (title, entries, more) in enumerate(sections[i:i + 2]):
+            base = j * 3
+            items.append({
+                'type': 'space', 'layout': f'0,{base},4,1', 'title': title,
+                'alignment': 'left', 'centration': 'title', 'color': 'transparent', 'enumerate': False
+            })
+            x = 0
+            for entry in entries[:5]:
+                tile = dict(entry)
+                tile['layout'] = f'{x},{base + 1},2,2'
+                tile['enumerate'] = False
+                tile['truncation'] = 'title|titleFooter'
+                items.append(tile)
+                x += 2
+            if more:
+                items.append({
+                    'type': 'button', 'layout': f'{x},{base + 1},2,2', 'label': 'Ещё ›',
+                    'action': more, 'enumerate': False
+                })
+        pages.append({'items': items})
+    return {"type": "pages", "headline": "Главная", "pages": pages}
 
 
 def content(entries, category, page, extra=None, decompress=None, device_settings: 'DeviceSettings' = None):

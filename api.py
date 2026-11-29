@@ -1,3 +1,4 @@
+import asyncio
 import traceback
 
 import uvicorn
@@ -117,6 +118,32 @@ async def menu(request: Request):
     return msx.registered_menu(categories)
 
 
+@app.get(ENDPOINT + '/home')
+async def home(request: Request):
+    device = request.state.device
+    if not device.registered():
+        return msx.unregistered_menu()
+    hist, newest, watching = await asyncio.gather(
+        device.kp.get_history(1),
+        device.kp.get_content(sort='created-', page=1),
+        device.kp.get_watching(subscribed=1),
+        return_exceptions=True
+    )
+
+    def ok(v):
+        return v if isinstance(v, list) else []
+
+    paging = f'{config.MSX_HOST}/paging.html'
+    sections = []
+    if ok(hist):
+        sections.append(('Продолжить просмотр', ok(hist)[:6], msx.format_action('/msx/history', params={'page': '{PAGE}'}, interaction=paging, module='content')))
+    if ok(newest):
+        sections.append(('Новинки', ok(newest)[:6], msx.format_action('/msx/category', params={'sort': 'created-', 'page': '{PAGE}'}, interaction=paging, module='content')))
+    if ok(watching):
+        sections.append(('Я смотрю', ok(watching)[:6], msx.format_action('/msx/watching', module='content')))
+    return msx.home_page(sections)
+
+
 @app.get(ENDPOINT + '/registration')
 async def registration(request: Request):
     if request.state.device.registered():
@@ -130,11 +157,19 @@ async def registration(request: Request):
 @app.post(ENDPOINT + '/check_registration')
 async def check_registration(request: Request):
     result = await KinoPub.check_registration(request.state.device.code)
-    if result is None:
-        if request.query_params.get('silent') == 'true':
-            return msx.delay_registration_check()
-        else:
-            return msx.code_not_entered()
+    error = result.get('error') if isinstance(result, dict) else None
+    silent = request.query_params.get('silent') == 'true'
+
+    if error == 'expired_token':
+        if silent:
+            # silently rotate the code and redraw the registration screen
+            user_code, device_code = await KinoPub.get_codes()
+            request.state.device.update_code(device_code)
+            return JSONResponse({'response': {'status': 200, 'data': {'action': msx.format_action('/msx/registration', module='content')}}})
+        return msx.code_expired()
+    if result is None or error is not None:
+        return msx.delay_registration_check() if silent else msx.code_not_entered()
+
     request.state.device.update_tokens(result['access_token'], result['refresh_token'])
     await request.state.device.notify()
     return msx.restart()
