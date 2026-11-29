@@ -23,7 +23,9 @@ class Playable:
         if video_files is None:
             files = data.get('files', [])
             if files:
-                video_files = sorted(files, key=lambda x: x.get('quality_id'))[-1]
+                # local patch: prefer the best quality that does not exceed the cap
+                capped = [f for f in files if (f.get('quality_id') or 0) <= config.QUALITY_MAX_ID]
+                video_files = sorted(capped or files, key=lambda x: x.get('quality_id'))[-1]
 
         if video_files:
             return video_files['url'][config.PROTOCOL]

@@ -13,6 +13,9 @@ KP_CLIENT_ID = os.environ.get('KP_CLIENT_ID') or 'xbmc'
 KP_CLIENT_SECRET = os.environ.get('KP_CLIENT_SECRET') or 'cgg3gtifu46urtfp2zp1nqtba0k2ezxh'
 KP_API_DOMAIN = os.environ.get('KP_API_DOMAIN') or 'https://api.service-kp.com'
 QUALITY = os.environ.get('QUALITY')
+# local patch: cap stream quality by kino.pub quality_id (1=480p, 2=720p, 3=1080p, 4=4K).
+# Default 1080p: weak webOS TVs choke on 4K/HEVC (slideshow video, fine audio).
+QUALITY_MAX_ID = int(os.environ.get('QUALITY_MAX_ID') or 3)
 PROTOCOL = os.environ.get('PROTOCOL') or 'hls4'
 TIZEN = os.environ.get('TIZEN') == 'yes'
 TIMEOUT = int(os.environ.get('TIMEOUT', 5))
