@@ -318,6 +318,44 @@ async def episodes(request: Request):
     )
 
 
+@app.get(ENDPOINT + '/search_filters')
+async def search_filters(request: Request):
+    """kino.watch-style search: choose a field filter, then type the query."""
+    fields = [
+        ('title', 'Название', 'search:3|ru|Название'),
+        ('description', 'Описание', 'text:100|ru|Описание'),
+        ('cast', 'Актёр', 'text:100|ru|Имя актёра'),
+        ('director', 'Режиссёр', 'text:100|ru|Имя режиссёра'),
+        ('genres', 'Жанр', 'text:60|ru|Жанр'),
+        ('countries', 'Страна', 'text:60|ru|Страна'),
+        ('year', 'Год', 'text:10|ru|Год'),
+    ]
+    items = []
+    for field, title, input_options in fields:
+        items.append({
+            'type': 'button',
+            'label': title,
+            'action': msx.format_action(
+                '/msx/search/content',
+                params={'q': '{INPUT}', 'field': field, 'page': '{PAGE}'},
+                interaction='http://msx.benzac.de/interaction/input.html',
+                options=input_options,
+                module='content'
+            ),
+        })
+    return {
+        "type": "list",
+        "headline": "Поиск",
+        "template": {
+            "enumerate": False,
+            "type": "button",
+            "layout": "0,0,4,1",
+            "stampColor": "msx-glass",
+        },
+        "items": items
+    }
+
+
 @app.get(ENDPOINT + '/search')
 async def search(request: Request):
     result = await request.state.device.kp.search(request.query_params.get('q'))
