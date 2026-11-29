@@ -137,7 +137,7 @@ async def home(request: Request):
     items, tiles = [], []
     if page <= 1:
         for i, (code, label) in enumerate(HOME_TABS):
-            btn = {'type': 'button', 'layout': f'{i * 4},0,4,1',
+            btn = {'type': 'button', 'layout': f'{i * 3},0,3,1',
                    'label': ('▾ ' + label) if code == tab else label,
                    'action': msx.format_action('/msx/home_filter/set', params={'tab': code}, module='execute')}
             if code == tab:
@@ -146,19 +146,19 @@ async def home(request: Request):
             items.append(btn)
         if tab != 'hist':
             filters_active = bool(hf.get('genre') or hf.get('year') or hf.get('rating'))
-            items.append({'type': 'button', 'layout': '0,1,4,1',
+            items.append({'type': 'button', 'layout': '0,1,3,1',
                           'label': f"Жанр: {hf.get('genre_title') or 'все'}",
                           'action': msx.format_action('/msx/home_filter/genres', module='panel')})
-            items.append({'type': 'button', 'layout': '4,1,4,1',
+            items.append({'type': 'button', 'layout': '3,1,3,1',
                           'label': f"Год: {hf.get('year') or 'все'}",
                           'action': msx.format_action('/msx/home_filter/set', params={'year': '{INPUT}'},
                                                      interaction='http://msx.benzac.de/interaction/input.html',
                                                      options='text:10|ru|Год, например 2020', module='execute')})
-            items.append({'type': 'button', 'layout': '8,1,4,1',
+            items.append({'type': 'button', 'layout': '6,1,3,1',
                           'label': f"Рейтинг: {hf.get('rating') or 'все'}",
                           'action': msx.format_action('/msx/home_filter/ratings', module='panel')})
             if filters_active:
-                items.append({'type': 'button', 'layout': '12,1,4,1', 'label': 'Сбросить фильтры',
+                items.append({'type': 'button', 'layout': '9,1,3,1', 'label': 'Сбросить',
                               'action': msx.format_action('/msx/home_filter/reset', module='execute')})
 
     if tab == 'hist':
@@ -177,7 +177,6 @@ async def home(request: Request):
 
     root = {
         'type': 'list',
-        'compress': True,
         'headline': 'Главная',
         'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass'},
         'items': tiles,
