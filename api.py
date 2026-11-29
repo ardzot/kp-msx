@@ -165,10 +165,17 @@ async def home(request: Request):
 
     if tab == 'hist':
         data = await device.kp.get_history(page)
-        tiles = [i.to_msx(device_settings=device.settings) for i in data] if isinstance(data, list) else []
-        # kino history repeats movies -> duplicate tile ids break MSX registration
-        seen = set()
-        tiles = [t for t in tiles if not (str(t.get('id')) in seen or seen.add(str(t.get('id'))))]
+        if isinstance(data, list):
+            seen = set()
+            uniq = []
+            for c in data:
+                if str(c.id) in seen:
+                    continue
+                seen.add(str(c.id))
+                uniq.append(c)
+            tiles = [c.to_msx(device_settings=device.settings) for c in uniq]
+        else:
+            tiles = []
     else:
         category = None if tab == 'new' else 'movie'
         sort = {'pop': 'views-', 'hot': 'rating-', 'new': 'created-'}[tab]

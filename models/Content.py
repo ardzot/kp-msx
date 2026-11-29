@@ -73,7 +73,6 @@ class Content:
 
     def to_msx(self, device_settings: 'DeviceSettings' = None):
         entry = {
-            'id': f'tile{self.id}',
             'title': self.title,
             'image': self.poster.get(device_settings=device_settings),
             'imageFiller': 'cover',
