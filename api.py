@@ -220,8 +220,6 @@ async def home(request: Request):
             if len(cached) >= 5:
                 cache_set(ckey, cached)
         tiles = [c.to_msx(device_settings=device.settings) for c in cached]
-        seen = set()
-        tiles = [t for t in tiles if not (str(t.get('id')) in seen or seen.add(str(t.get('id'))))]
 
     root = {
         'type': 'list',
