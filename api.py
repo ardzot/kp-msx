@@ -1,6 +1,7 @@
 import asyncio
 import re
 import secrets
+import time
 import traceback
 
 import uvicorn
@@ -45,6 +46,22 @@ def extract_real_ip(request):
     if real_ip is None:
         real_ip = request.headers.get("x-real-ip")
     return real_ip
+
+
+_KINO_CACHE = {}
+
+
+def cache_get(key, ttl):
+    item = _KINO_CACHE.get(key)
+    if item and time.time() - item[0] < ttl:
+        return item[1]
+    return None
+
+
+def cache_set(key, value):
+    if len(_KINO_CACHE) > 80:
+        _KINO_CACHE.clear()
+    _KINO_CACHE[key] = (time.time(), value)
 
 
 def safe_int(value, default=1):
@@ -147,7 +164,7 @@ async def home(request: Request):
     if page <= 1:
         for i, (code, label) in enumerate(HOME_TABS):
             btn = {'type': 'button', 'layout': f'{i * 3},0,3,1',
-                   'label': ('▾ ' + label) if code == tab else label,
+                   'label': label,
                    'action': msx.format_action('/msx/home_filter/set', params={'tab': code}, module='execute')}
             if code == tab:
                 btn['stampColor'] = 'msx-blue'
@@ -186,9 +203,21 @@ async def home(request: Request):
     else:
         category = None if tab == 'new' else 'movie'
         sort = {'pop': 'views-', 'hot': 'rating-', 'new': 'created-'}[tab]
-        r = await device.kp.get_content(category=category, sort=sort, page=page,
-                                        genre=hf.get('genre'), year=hf.get('year'), rating=hf.get('rating'))
-        tiles = [i.to_msx(device_settings=device.settings) for i in r] if isinstance(r, list) else []
+        ckey = f'shelf:{tab}:{hf.get("genre")}:{hf.get("year")}:{hf.get("rating")}:{page}'
+        cached = cache_get(ckey, 9000)
+        if cached is None:
+            r = await device.kp.get_content(category=category, sort=sort, page=page,
+                                            genre=hf.get('genre'), year=hf.get('year'), rating=hf.get('rating'))
+            cached = []
+            if isinstance(r, list):
+                seen = set()
+                for c in r:
+                    if str(c.id) in seen:
+                        continue
+                    seen.add(str(c.id))
+                    cached.append(c)
+            cache_set(ckey, cached)
+        tiles = [c.to_msx(device_settings=device.settings) for c in cached]
         seen = set()
         tiles = [t for t in tiles if not (str(t.get('id')) in seen or seen.add(str(t.get('id'))))]
 
@@ -481,12 +510,17 @@ async def watching(request: Request):
         page = int(request.query_params.get('page') or 1)
     except ValueError:
         page = 1
-    data = await device.kp.get_watching(subscribed=1, page=page)
-    items = []
-    if isinstance(data, list):
+    wkey = f'watch:{page}'
+    data = cache_get(wkey, 600)
+    if data is None:
+        data = await device.kp.get_watching(subscribed=1, page=page)
+        if not isinstance(data, list):
+            data = []
         data.sort(key=lambda c: 0 if c.new_episodes else 1)
-        for c in data:
-            items.append(c.to_msx(device_settings=device.settings))
+        cache_set(wkey, data)
+    items = []
+    for c in data:
+        items.append(c.to_msx(device_settings=device.settings))
     root = {
         'type': 'list',
         'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass', 'title': 'Title'},
