@@ -1,4 +1,5 @@
 import aiohttp
+import asyncio
 import time
 
 import config
@@ -33,6 +34,10 @@ class KinoPub:
         async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
             if method == 'GET':
                 response = await s.get(f'{config.KP_API_DOMAIN}/v1{path}', params=params)
+                if response.status in (429, 500, 502, 503, 504):
+                    # kino throttles bursts - one clean retry keeps the UI stable
+                    await asyncio.sleep(1.5)
+                    response = await s.get(f'{config.KP_API_DOMAIN}/v1{path}', params=params)
             else:
                 response = await s.request(method, f'{config.KP_API_DOMAIN}/v1{path}', json=params)
 
@@ -86,8 +91,15 @@ class KinoPub:
         result = await self.api(path, params=params)
         if result is None:
             return []
-        results = [Content(i) for i in result['items']]
-        return results
+        items = result.get('items', []) if isinstance(result, dict) else []
+        if not items and page == 1:
+            # throttled/empty first page - one clean retry
+            await asyncio.sleep(1.5)
+            result = await self.api(path, params=params)
+            if result is None:
+                return []
+            items = result.get('items', []) if isinstance(result, dict) else []
+        return [Content(i) for i in items]
 
     async def search(self, query, page=1, field=None):
         params = {'q': query, 'page': page}
