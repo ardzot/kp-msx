@@ -24,6 +24,7 @@ class DeviceSettings:
         self.native_player = data.get('native_player', False)
         self.login_code = data.get('login_code')
         self.home_filters = data.get('home_filters') or {}
+        self.catalog_filters = data.get('catalog_filters') or {}
 
     def to_dict(self):
         return {
@@ -41,7 +42,8 @@ class DeviceSettings:
             'protocol': self.protocol,
             'native_player': self.native_player,
             'login_code': self.login_code,
-            'home_filters': self.home_filters
+            'home_filters': self.home_filters,
+            'catalog_filters': self.catalog_filters
         }
 
     def to_fourk_msx_button(self):

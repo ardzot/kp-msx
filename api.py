@@ -336,14 +336,114 @@ async def check_registration(request: Request):
 
 @app.get(ENDPOINT + '/category')
 async def category(request: Request):
+    device = request.state.device
     page = safe_int(request.query_params.get('page'))
     cat = request.query_params.get('category')
     extra = request.query_params.get('extra')
-    genre = request.query_params.get('genre')
+    genre_q = request.query_params.get('genre')
     sort = request.query_params.get('sort')
-    result = await request.state.device.kp.get_content(category=cat, page=page, extra=extra, genre=genre, sort=sort)
-    result = msx.content(result, cat, page, extra=(extra or genre), device_settings=request.state.device.settings)
-    return result
+    cf_all = device.settings.catalog_filters or {}
+    cf = (cf_all.get(cat) or {}) if cat else {}
+    genre = genre_q or cf.get('genre')
+    year = cf.get('year')
+    rating = cf.get('rating')
+
+    ttl = 1800 if (sort == 'created-' or genre_q) else 9000
+    ckey = f'cat:{cat}:{extra}:{genre}:{sort}:{year}:{rating}:{page}'
+    entries = cache_get(ckey, ttl)
+    if entries is None:
+        result = await device.kp.get_content(category=cat, page=page, extra=extra, genre=genre, sort=sort,
+                                             year=year, rating=rating)
+        entries = result if isinstance(result, list) else []
+        if len(entries) >= 5:
+            cache_set(ckey, entries)
+
+    filters = dict(cf) if (cat in msx.TYPE_CATEGORIES and not extra and page <= 1) else None
+    return msx.content(entries, cat, page, extra=(extra or genre), device_settings=device.settings,
+                       flag=f'cat_{cat}' if cat in msx.TYPE_CATEGORIES else None, filters=filters)
+
+
+@app.api_route(ENDPOINT + '/catalog_filter/set', methods=['GET', 'POST'])
+async def catalog_filter_set(request: Request):
+    qp = request.query_params
+    device = request.state.device
+    cat = qp.get('type')
+    if not cat:
+        return msx.empty_response()
+    cf_all = device.settings.catalog_filters or {}
+    cf = cf_all.get(cat) or {}
+    if qp.get('genre') is not None:
+        gv = qp.get('genre')
+        if gv and re.match(r'^\d+$', gv):
+            cf['genre'] = int(gv)
+            cf['genre_title'] = qp.get('genre_title') or str(cf['genre'])
+        else:
+            cf.pop('genre', None)
+            cf.pop('genre_title', None)
+    if qp.get('year') is not None:
+        yv = qp.get('year')
+        if yv and re.match(r'^\d{4}(-\d{4})?$', yv):
+            cf['year'] = yv
+        else:
+            cf.pop('year', None)
+    if qp.get('rating') is not None:
+        rv = qp.get('rating')
+        if rv and re.match(r'^\d+(\.\d+)?$', rv):
+            cf['rating'] = float(rv)
+        else:
+            cf.pop('rating', None)
+    cf_all[cat] = cf
+    device.settings.catalog_filters = cf_all
+    device.update_settings()
+    replace_url = msx.format_action('/msx/category', params={'category': cat, 'page': 1})
+    return JSONResponse({'response': {'status': 200, 'data': {'action': f'replace:content:cat_{cat}:{replace_url}'}}})
+
+
+@app.api_route(ENDPOINT + '/catalog_filter/reset', methods=['GET', 'POST'])
+async def catalog_filter_reset(request: Request):
+    device = request.state.device
+    cat = request.query_params.get('type')
+    cf_all = device.settings.catalog_filters or {}
+    cf_all[cat] = {}
+    device.settings.catalog_filters = cf_all
+    device.update_settings()
+    replace_url = msx.format_action('/msx/category', params={'category': cat, 'page': 1})
+    return JSONResponse({'response': {'status': 200, 'data': {'action': f'replace:content:cat_{cat}:{replace_url}'}}})
+
+
+@app.get(ENDPOINT + '/catalog_filter/genres')
+async def catalog_filter_genres(request: Request):
+    cat = request.query_params.get('type') or 'movie'
+    genres = await request.state.device.kp.get_genres(category=cat)
+    items = []
+    if isinstance(genres, list):
+        for g in genres:
+            items.append({'type': 'button', 'label': g.title,
+                          'action': msx.format_action('/msx/catalog_filter/set', params={'type': cat, 'genre': g.id, 'genre_title': g.title}, module='execute')})
+    return {'type': 'list', 'headline': 'Жанр', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
+
+
+@app.get(ENDPOINT + '/catalog_filter/years')
+async def catalog_filter_years(request: Request):
+    cat = request.query_params.get('type') or 'movie'
+    ranges = [('2024–2026', '2024-2026'), ('2021–2023', '2021-2023'), ('2018–2020', '2018-2020'),
+              ('2015–2017', '2015-2017'), ('2012–2014', '2012-2014'), ('2009–2011', '2009-2011'),
+              ('2004–2008', '2004-2008')]
+    items = [{'type': 'button', 'label': 'Без года',
+              'action': msx.format_action('/msx/catalog_filter/set', params={'type': cat, 'year': ''}, module='execute')}]
+    for label, value in ranges:
+        items.append({'type': 'button', 'label': label,
+                      'action': msx.format_action('/msx/catalog_filter/set', params={'type': cat, 'year': value}, module='execute')})
+    return {'type': 'list', 'headline': 'Год', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
+
+
+@app.get(ENDPOINT + '/catalog_filter/ratings')
+async def catalog_filter_ratings(request: Request):
+    cat = request.query_params.get('type') or 'movie'
+    items = [{'type': 'button', 'label': f'{r}+',
+              'action': msx.format_action('/msx/catalog_filter/set', params={'type': cat, 'rating': r}, module='execute')}
+             for r in (9, 8, 7, 6, 5)]
+    return {'type': 'list', 'headline': 'Рейтинг', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
 
 
 @app.get(ENDPOINT + '/genres')
