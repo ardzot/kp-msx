@@ -216,7 +216,9 @@ async def home(request: Request):
                         continue
                     seen.add(str(c.id))
                     cached.append(c)
-            cache_set(ckey, cached)
+            # poison guard: a throttled/degenerate kino response must not be cached for 2.5h
+            if len(cached) >= 5:
+                cache_set(ckey, cached)
         tiles = [c.to_msx(device_settings=device.settings) for c in cached]
         seen = set()
         tiles = [t for t in tiles if not (str(t.get('id')) in seen or seen.add(str(t.get('id'))))]
@@ -517,7 +519,8 @@ async def watching(request: Request):
         if not isinstance(data, list):
             data = []
         data.sort(key=lambda c: 0 if c.new_episodes else 1)
-        cache_set(wkey, data)
+        if len(data) >= 5:
+            cache_set(wkey, data)
     items = []
     for c in data:
         items.append(c.to_msx(device_settings=device.settings))
