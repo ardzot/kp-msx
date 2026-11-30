@@ -281,7 +281,7 @@ def home_page(sections, first_items=None):
 
 
 def content(entries, category, page, extra=None, decompress=None, device_settings: 'DeviceSettings' = None,
-            flag=None, filters=None):
+            flag=None, filters=None, show_filter_header=False):
     resp = {
         "type": "list",
         "template": {
@@ -302,23 +302,25 @@ def content(entries, category, page, extra=None, decompress=None, device_setting
     if page == 1 and category is not None and extra is None:
         from models.CategoryExtra import CategoryExtra
         header_items = [i.to_msx(category) for i in CategoryExtra.static_extras()]
-        if filters is not None:
-            gt = filters.get('genre_title') or 'все'
-            yv = filters.get('year') or 'все'
-            rv = filters.get('rating')
-            rv_label = f'{rv:g}+' if rv is not None else 'все'
-            header_items += [
-                {'type': 'button', 'layout': '0,1,3,1', 'label': f'Жанр: {gt}',
-                 'action': msx.format_action('/msx/catalog_filter/genres', params={'type': category}, module='panel')},
-                {'type': 'button', 'layout': '3,1,3,1', 'label': f'Год: {yv}',
-                 'action': msx.format_action('/msx/catalog_filter/years', params={'type': category}, module='panel')},
-                {'type': 'button', 'layout': '6,1,3,1', 'label': f'Рейтинг: {rv_label}',
-                 'action': msx.format_action('/msx/catalog_filter/ratings', params={'type': category}, module='panel')},
-            ]
-            if filters.get('genre') or filters.get('year') or filters.get('rating'):
-                header_items.append({'type': 'button', 'layout': '9,1,3,1', 'label': 'Сбросить',
-                                     'action': msx.format_action('/msx/catalog_filter/reset', params={'type': category}, module='execute')})
         resp['header'] = {'items': header_items}
+
+    if page == 1 and show_filter_header and filters is not None:
+        header_items = resp.setdefault('header', {'items': []})['items']
+        gt = filters.get('genre_title') or 'все'
+        yv = filters.get('year') or 'все'
+        rv = filters.get('rating')
+        rv_label = f'{rv:g}+' if rv is not None else 'все'
+        header_items += [
+            {'type': 'button', 'layout': '0,1,3,1', 'label': f'Жанр: {gt}',
+             'action': msx.format_action('/msx/catalog_filter/genres', params={'type': category}, module='panel')},
+            {'type': 'button', 'layout': '3,1,3,1', 'label': f'Год: {yv}',
+             'action': msx.format_action('/msx/catalog_filter/years', params={'type': category}, module='panel')},
+            {'type': 'button', 'layout': '6,1,3,1', 'label': f'Рейтинг: {rv_label}',
+             'action': msx.format_action('/msx/catalog_filter/ratings', params={'type': category}, module='panel')},
+        ]
+        if filters.get('genre') or filters.get('year') or filters.get('rating'):
+            header_items.append({'type': 'button', 'layout': '9,1,3,1', 'label': 'Сбросить',
+                                 'action': msx.format_action('/msx/catalog_filter/reset', params={'type': category}, module='execute')})
     for entry in entries:
         resp['items'].append(entry.to_msx(device_settings=device_settings))
 

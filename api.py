@@ -53,15 +53,15 @@ _KINO_CACHE = {}
 
 def cache_get(key, ttl):
     item = _KINO_CACHE.get(key)
-    if item and time.time() - item[0] < ttl:
+    if item and time.time() - item[0] < min(ttl, item[2] if len(item) > 2 and item[2] else ttl):
         return item[1]
     return None
 
 
-def cache_set(key, value):
+def cache_set(key, value, ttl=None):
     if len(_KINO_CACHE) > 80:
         _KINO_CACHE.clear()
-    _KINO_CACHE[key] = (time.time(), value)
+    _KINO_CACHE[key] = (time.time(), value, ttl)
 
 
 def safe_int(value, default=1):
@@ -358,9 +358,9 @@ async def category(request: Request):
         if len(entries) >= 5:
             cache_set(ckey, entries)
 
-    filters = dict(cf) if (cat in msx.TYPE_CATEGORIES and not extra and page <= 1) else None
+    filters = dict(cf) if (cat in msx.TYPE_CATEGORIES and page <= 1) else None
     return msx.content(entries, cat, page, extra=(extra or genre), device_settings=device.settings,
-                       flag=f'cat_{cat}' if cat in msx.TYPE_CATEGORIES else None, filters=filters)
+                       flag=f'cat_{cat}' if cat in msx.TYPE_CATEGORIES else None, filters=filters, show_filter_header=True)
 
 
 @app.api_route(ENDPOINT + '/catalog_filter/set', methods=['GET', 'POST'])
@@ -611,23 +611,28 @@ async def watching(request: Request):
     except ValueError:
         page = 1
     wkey = f'watch:{page}'
-    data = cache_get(wkey, 600)
-    if data is None:
-        data = await device.kp.get_watching(subscribed=1, page=page)
-        if not isinstance(data, list):
-            data = []
+    cached = cache_get(wkey, 600)
+    if cached is None:
+        response = await device.kp.api('/watching/serials', {'subscribed': 1, 'page': page})
+        raw_items = response.get('items', []) if isinstance(response, dict) else []
+        has_more = bool(response.get('_has_more')) if isinstance(response, dict) else False
+        from models.Content import Content
+        data = [Content(i) for i in raw_items]
         data.sort(key=lambda c: 0 if c.new_episodes else 1)
+        cached = (data, has_more)
         if len(data) >= 5:
-            cache_set(wkey, data)
-    items = []
-    for c in data:
-        items.append(c.to_msx(device_settings=device.settings))
-    root = {
+            cache_set(wkey, cached, ttl=600)
+    else:
+        data, has_more = cached
+    items = [c.to_msx(device_settings=device.settings) for c in data]
+    if has_more and data:
+        items[-1]['live'] = {'type': 'setup', 'action': 'interaction:commit:message:extend'}
+    return {
         'type': 'list',
         'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass', 'title': 'Title'},
         'items': items,
+        'cache': False,
     }
-    return root
 
 
 @app.get(ENDPOINT + '/collections')

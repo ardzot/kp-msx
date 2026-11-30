@@ -157,7 +157,14 @@ class KinoPub:
         result = await self.api(f'/watching/serials', {'subscribed': subscribed, 'page': page})
         if result is None:
             return None
-        return [Content(i) for i in result['items']]
+        try:
+            pagination = result.get('pagination') or {}
+            current = int(pagination.get('current', page))
+            total = int(pagination.get('total', current))
+            result['_has_more'] = current < total
+        except (TypeError, ValueError):
+            result['_has_more'] = len(result.get('items', [])) >= 50
+        return [Content(i) for i in result.get('items', [])]
 
     async def get_tv(self):
         result = await self.api(f'/tv')
