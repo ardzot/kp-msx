@@ -1,4 +1,5 @@
 import asyncio
+import re
 import secrets
 import traceback
 
@@ -148,6 +149,9 @@ async def home(request: Request):
             btn = {'type': 'button', 'layout': f'{i * 3},0,3,1',
                    'label': ('▾ ' + label) if code == tab else label,
                    'action': msx.format_action('/msx/home_filter/set', params={'tab': code}, module='execute')}
+            if code == tab:
+                btn['stampColor'] = 'msx-blue'
+                btn['stamp'] = '{ico:check}'
             items.append(btn)
         if tab != 'hist':
             filters_active = bool(hf.get('genre') or hf.get('year') or hf.get('rating'))
@@ -190,6 +194,7 @@ async def home(request: Request):
 
     root = {
         'type': 'list',
+        'flag': 'home',
         'template': {'enumerate': False, 'type': 'separate', 'layout': '0,0,2,3', 'color': 'msx-glass', 'title': 'Title'},
         'items': tiles,
     }
@@ -209,9 +214,10 @@ async def home_filter_set(request: Request):
         hf['genre'] = int(qp.get('genre'))
         hf['genre_title'] = qp.get('genre_title') or str(hf['genre'])
     if qp.get('year') is not None:
-        try:
-            hf['year'] = int(qp.get('year'))
-        except ValueError:
+        yv = qp.get('year')
+        if yv and re.match(r'^\d{4}(-\d{4})?$', yv):
+            hf['year'] = yv
+        else:
             hf.pop('year', None)
     if qp.get('rating') is not None:
         try:
@@ -220,9 +226,8 @@ async def home_filter_set(request: Request):
             hf.pop('rating', None)
     device.settings.home_filters = hf
     device.update_settings()
-    # MSX does not reliably re-register content on execute->content reload;
-    # a clean app reload re-opens Home (auto-execute) with the new state
-    return msx.restart()
+    replace_url = msx.format_action('/msx/home', params={'tab': hf.get('tab'), 'page': 1})
+    return JSONResponse({'response': {'status': 200, 'data': {'action': f'replace:content:home:{replace_url}'}}})
 
 
 @app.api_route(ENDPOINT + '/home_filter/reset', methods=['GET', 'POST'])
@@ -231,7 +236,8 @@ async def home_filter_reset(request: Request):
     hf = device.settings.home_filters or {}
     device.settings.home_filters = {'tab': hf.get('tab') or 'pop'}
     device.update_settings()
-    return msx.restart()
+    replace_url = msx.format_action('/msx/home', params={'tab': hf.get('tab'), 'page': 1})
+    return JSONResponse({'response': {'status': 200, 'data': {'action': f'replace:content:home:{replace_url}'}}})
 
 
 @app.get(ENDPOINT + '/home_filter/genres')
@@ -247,11 +253,14 @@ async def home_filter_genres(request: Request):
 
 @app.get(ENDPOINT + '/home_filter/years')
 async def home_filter_years(request: Request):
+    ranges = [('2024–2026', '2024-2026'), ('2021–2023', '2021-2023'), ('2018–2020', '2018-2020'),
+              ('2015–2017', '2015-2017'), ('2012–2014', '2012-2014'), ('2009–2011', '2009-2011'),
+              ('2004–2008', '2004-2008')]
     items = [{'type': 'button', 'label': 'Без года',
               'action': msx.format_action('/msx/home_filter/set', params={'year': ''}, module='execute')}]
-    for y in range(2026, 2015, -1):
-        items.append({'type': 'button', 'label': str(y),
-                      'action': msx.format_action('/msx/home_filter/set', params={'year': y}, module='execute')})
+    for label, value in ranges:
+        items.append({'type': 'button', 'label': label,
+                      'action': msx.format_action('/msx/home_filter/set', params={'year': value}, module='execute')})
     return {'type': 'list', 'headline': 'Год', 'template': {'enumerate': False, 'type': 'button', 'layout': '0,0,4,1', 'stampColor': 'msx-glass'}, 'items': items}
 
 

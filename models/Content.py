@@ -142,7 +142,7 @@ class Content:
     WATCHED_BUTTON_ID = "watched_button"
 
     def to_watched_button(self):
-        label = '{ico:msx-green:check} Просмотрено' if self.watched else '{ico:blank} Не просмотрено'
+        label = '{ico:msx-green:check} Просмотрено' if self.watched else 'Не просмотрено'
         return {
             "id": self.WATCHED_BUTTON_ID,
             "type": "button",
@@ -256,7 +256,7 @@ class Content:
                         },
                         {
                             "type": "default",
-                            "layout": "4,0,4,5",
+                            "layout": "4,0,8,3",
                             "text": self.plot,
                             'action': 'focus:plot'
                         }
@@ -292,52 +292,67 @@ class Content:
                         continue_episode = (s, e)
                         break
 
-        watch_button = {
-            "id": self.WATCH_BUTTON_ID,
-            "type": "button",
-            "layout": f"4,5,2,1",
-            "label": "Смотреть",
-            "playerLabel": self.title,
-            'focus': True,
-            'action': self.msx_action(device_settings=device_settings),
-        }
-
-        if self.videos is not None and len(self.videos) == 1:
-            watch_button['properties'] = self.videos[0].msx_properties(device_settings=device_settings)
-
-        if continue_episode is not None:
-            s, e = continue_episode
-            watch_button['label'] = '▶ Продолжить'
-            watch_button['playerLabel'] = e.player_title()
-            watch_button['action'] = e.msx_action(device_settings=device_settings)
-            watch_button['properties'] = e.msx_properties(device_settings=device_settings)
-
-        buttons = [self.to_bookmark_button(in_content=True)]
-        if self.seasons:
-            buttons.append({
+        # action pad: two columns of 4-wide buttons under the plot
+        def action_button(label, action, col, row, focus=False, props=None, player_label=None):
+            btn = {
                 "type": "button",
-                "label": 'Серии',
-                'action': msx.format_action('/msx/seasons', params={'content_id': self.id}, module='panel'),
-            })
-        buttons.append(self.to_subscription_button(in_content=True))
-        if self.trailer:
-            buttons.append(self.to_trailer_button(in_content=True, device_settings=device_settings))
-        if not self.seasons:
-            buttons.append(self.to_watched_button())
+                "layout": f"{4 + col * 4},{row},4,1",
+                "label": label,
+                'focus': focus,
+                'action': action,
+            }
+            if props:
+                btn['properties'] = props
+            if player_label:
+                btn['playerLabel'] = player_label
+            return btn
 
-        # sequential placement after the wide watch button (cols 4-5);
-        # buttons with text labels get 2 columns so nothing gets clipped
-        x = 6
-        for b in buttons:
-            w = 2 if b.get('id') in (self.SUBSCRIPTION_BUTTON_ID, self.WATCHED_BUTTON_ID) else 1
-            b['layout'] = f'{x},5,{w},1'
-            x += w
-        if continue_episode is not None:
-            watch_button['focus'] = True
-            for b in buttons:
-                b.pop('focus', None)
+        green_play = '{ico:msx-green:play_arrow}'
+        play_props = (self.videos[0].msx_properties(device_settings=device_settings)
+                      if self.videos is not None and len(self.videos) == 1 else None)
+        buttons = []
 
-        buttons = [watch_button] + buttons
+        if self.seasons:
+            if continue_episode is not None:
+                s, e = continue_episode
+                buttons.append(action_button(
+                    f'{green_play} Продолжить · С{s.n}Э{e.n}',
+                    e.msx_action(device_settings=device_settings), 0, 3, focus=True,
+                    props=e.msx_properties(device_settings=device_settings),
+                    player_label=e.player_title()))
+                first_ep = self.seasons[0].episodes[0] if self.seasons[0].episodes else None
+                if first_ep is not None:
+                    buttons.append(action_button(
+                        '{ico:msx-white:replay} Сначала',
+                        first_ep.msx_action(device_settings=device_settings), 1, 3,
+                        props=first_ep.msx_properties(device_settings=device_settings),
+                        player_label=first_ep.player_title()))
+            else:
+                buttons.append(action_button(
+                    f'{green_play} Смотреть',
+                    self.msx_action(device_settings=device_settings), 0, 3, focus=True,
+                    props=play_props, player_label=self.title))
+                buttons.append(action_button(
+                    'Серии', msx.format_action('/msx/seasons', params={'content_id': self.id}, module='panel'), 1, 3))
+            sub = self.to_subscription_button(in_content=True)
+            buttons.append(action_button(sub['label'], sub['action'], 0, 4))
+            if self.trailer:
+                tr = self.to_trailer_button(in_content=True, device_settings=device_settings)
+                buttons.append(action_button(tr['label'], tr['action'], 1, 4))
+            bm = self.to_bookmark_button(in_content=True)
+            buttons.append(action_button('{ico:msx-white:bookmark} Закладка', bm['action'], 0, 5))
+        else:
+            buttons.append(action_button(
+                f'{green_play} Смотреть',
+                self.msx_action(device_settings=device_settings), 0, 3, focus=True,
+                props=play_props, player_label=self.title))
+            wb = self.to_watched_button()
+            buttons.append(action_button(wb['label'], wb['action'], 1, 3))
+            buttons.append(action_button('{ico:msx-white:bookmark} Закладка',
+                                         self.to_bookmark_button(in_content=True)['action'], 0, 4))
+            if self.trailer:
+                tr = self.to_trailer_button(in_content=True, device_settings=device_settings)
+                buttons.append(action_button(tr['label'], tr['action'], 1, 4))
 
         stamp = ''
         if self.rating:
